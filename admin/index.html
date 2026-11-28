@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VPS Admin</title>
+<meta name="apple-mobile-web-app-title" content="VPS Admin">
+<meta name="application-name" content="VPS Admin">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="apple-touch-icon" href="icono-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icono-192.png">
+<style>
+  :root { --texto:#1E2132; --suave:#6B7088; --fondo:#FFFFFF; }
+  html, body { margin:0; height:100%; background:var(--fondo); color:var(--texto); font-family:-apple-system, system-ui, sans-serif; }
+  body { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:16px; box-sizing:border-box; text-align:center; }
+  img { width:96px; height:96px; border-radius:22px; box-shadow:0 10px 30px rgba(30,33,50,.12); }
+  h1 { margin:4px 0 0; font-size:28px; letter-spacing:-.02em; }
+  p { margin:0; color:var(--suave); }
+  a { margin-top:8px; display:inline-block; padding:14px 22px; border-radius:14px; background:linear-gradient(90deg,#D93A76,#7B4BE0); color:#fff; font-weight:700; text-decoration:none; }
+</style>
+</head>
+<body>
+  <img src="icono-512.png" alt="">
+  <h1>VPS Admin</h1>
+  <p>Abriendo…</p>
+  <a id="abrir" href="https://script.google.com/macros/s/AKfycbxk0b8R_U9S9F2W2MUosx9-NCDKt3v97QHSmWx6I2SqTV_9XRypQiq-VHYoIX5gAwYiug/exec">Abrir VPS Admin</a>
+<script>
+  // Esta página solo existe para darle su ícono a la pantalla de inicio. Al abrirla, manda directo a la app.
+  // Con ?instalar no redirige (para poder agregarla a la pantalla de inicio) y limpia el link, así el ícono guarda /admin/ normal.
+  if (location.search.indexOf('instalar') === -1) {
+    setTimeout(function () { location.replace(document.getElementById('abrir').href); }, 150);
+  } else {
+    history.replaceState(null, '', location.pathname);
+    document.querySelector('p').textContent = 'Toca el botón de compartir y luego "Agregar a inicio".';
+  }
+</script>
+</body>
+</html>
