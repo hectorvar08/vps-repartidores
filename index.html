@@ -43,8 +43,9 @@
   .op small { display:block; color:var(--pitaya); font-weight:600; margin-top:4px; }
   .uno { grid-template-columns:1fr; }
   .op-foto { display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:8px; padding:12px 8px 14px; background:#fff; }
-  .op-foto img, .op-foto .sin-foto { width:100%; aspect-ratio:1/1; object-fit:contain; border-radius:10px; display:block; }
-  .op-foto .sin-foto { background:var(--capa2); color:var(--tenue); font-family:Sora, Manrope, sans-serif; font-size:40px; font-weight:700; display:grid; place-items:center; }
+  .op-foto img { width:100%; aspect-ratio:1/1; object-fit:contain; border-radius:10px; display:block; }
+  .sin-foto-lista { grid-column:1 / -1; display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:6px; }
+  .op-chico { min-height:52px; padding:12px 8px; font-size:15px; }
   .op-foto .nom { font-size:15px; font-weight:700; line-height:1.2; }
   .atras { background:none; color:var(--suave); font-size:15px; font-weight:600; padding:6px 0; }
   .paso { color:var(--suave); font-size:15px; font-weight:700; margin-top:8px; }
@@ -442,10 +443,15 @@
   function nuevaVenta() {
     if (S.verificando) return;
     S.venta = {};
-    $('modelos').innerHTML = CAT.modelos.map(function (m, i) {
-      var f = fotoModelo(m.nombre);
-      return '<button class="op op-foto" onclick="escogerModelo(' + i + ')">' + (f ? '<img src="' + f + '" alt="" loading="lazy">' : '<span class="sin-foto">' + esc(m.nombre.charAt(0)) + '</span>') + '<span class="nom">' + esc(m.nombre) + '</span></button>';
-    }).join('');
+    // Primero los que tienen foto (recuadros grandes) y abajo los que no (recuadros chicos, solo nombre).
+    var conFoto = [], sinFoto = [];
+    CAT.modelos.forEach(function (m, i) { (fotoModelo(m.nombre) ? conFoto : sinFoto).push(i); });
+    $('modelos').innerHTML = conFoto.map(function (i) {
+      var m = CAT.modelos[i];
+      return '<button class="op op-foto" onclick="escogerModelo(' + i + ')"><img src="' + fotoModelo(m.nombre) + '" alt="" loading="lazy"><span class="nom">' + esc(m.nombre) + '</span></button>';
+    }).join('') + (sinFoto.length ? '<div class="sin-foto-lista">' + sinFoto.map(function (i) {
+      return '<button class="op op-chico" onclick="escogerModelo(' + i + ')">' + esc(CAT.modelos[i].nombre) + '</button>';
+    }).join('') + '</div>' : '');
     ir('p-modelo');
   }
   function escogerModelo(i) {
