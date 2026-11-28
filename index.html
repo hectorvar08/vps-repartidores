@@ -330,12 +330,18 @@
     pintarPuntos();
     if (S.pinTmp.length < 4) return;
     var pin = S.pinTmp;
-    $('pin-estado').textContent = 'Revisando…';
+    // Entra de una a su pantalla y el PIN se revisa por detrás. Si está mal, lo regresa al PIN.
+    S.verificando = true; S.hoy = null; pintarHoy();
+    $('lista').innerHTML = '<div class="suave">Cargando tus ventas…</div>';
+    var btnV = document.querySelector('#p-inicio .btn'); if (btnV) btnV.disabled = true;
+    ir('p-inicio');
     llamar('inicio', [S.nombre, pin], function (r) {
+      S.verificando = false; if (btnV) btnV.disabled = false;
       S.pin = pin; guardar('vps-rep', { nombre:S.nombre, pin:pin });
-      recibir(r); ir('p-inicio'); enviarCola();
+      recibir(r); enviarCola();
     }, function (e) {
-      S.pinTmp = ''; pintarPuntos(); $('pin-estado').textContent = '';
+      S.verificando = false; if (btnV) btnV.disabled = false;
+      S.pinTmp = ''; pintarPuntos(); $('pin-estado').textContent = ''; ir('p-pin');
       aviso(esDeLaApp(e) ? msg(e) : 'Para entrar la primera vez necesitas internet', false);
     });
   }
@@ -425,6 +431,7 @@
 
   // ---- Nueva venta ----
   function nuevaVenta() {
+    if (S.verificando) return;
     S.venta = {};
     $('modelos').innerHTML = CAT.modelos.map(function (m, i) {
       return '<button class="op" onclick="escogerModelo(' + i + ')">' + esc(m.nombre) + (m.precio ? '<small>' + dinero(m.precio) + '</small>' : '') + '</button>';
