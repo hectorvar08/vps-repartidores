@@ -9,9 +9,15 @@
 <meta name="theme-color" content="#FFFFFF">
 <link rel="apple-touch-icon" href="icono-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icono-192.png">
+<script>
+  // Manda directo a la app, antes de pintar nada. Con ?instalar se queda aquí para poder agregarla a la pantalla de inicio.
+  if (location.search.indexOf('instalar') === -1) location.replace('https://script.google.com/macros/s/AKfycbxk0b8R_U9S9F2W2MUosx9-NCDKt3v97QHSmWx6I2SqTV_9XRypQiq-VHYoIX5gAwYiug/exec');
+  else document.documentElement.className = 'instalar';
+</script>
 <style>
   :root { --texto:#1E2132; --suave:#6B7088; --fondo:#FFFFFF; }
   html, body { margin:0; height:100%; background:var(--fondo); color:var(--texto); font-family:-apple-system, system-ui, sans-serif; }
+  html:not(.instalar) body { visibility:hidden; }
   body { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:16px; box-sizing:border-box; text-align:center; }
   img { width:96px; height:96px; border-radius:22px; box-shadow:0 10px 30px rgba(30,33,50,.12); }
   h1 { margin:4px 0 0; font-size:28px; letter-spacing:-.02em; }
@@ -25,11 +31,7 @@
   <p>Abriendo…</p>
   <a id="abrir" href="https://script.google.com/macros/s/AKfycbxk0b8R_U9S9F2W2MUosx9-NCDKt3v97QHSmWx6I2SqTV_9XRypQiq-VHYoIX5gAwYiug/exec">Abrir VPS Admin</a>
 <script>
-  // Esta página solo existe para darle su ícono a la pantalla de inicio. Al abrirla, manda directo a la app.
-  // Con ?instalar no redirige (para poder agregarla a la pantalla de inicio) y limpia el link, así el ícono guarda /admin/ normal.
-  if (location.search.indexOf('instalar') === -1) {
-    setTimeout(function () { location.replace(document.getElementById('abrir').href); }, 150);
-  } else {
+  if (document.documentElement.className === 'instalar') {
     history.replaceState(null, '', location.pathname);
     document.querySelector('p').textContent = 'Toca el botón de compartir y luego "Agregar a inicio".';
   }
