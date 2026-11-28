@@ -53,9 +53,14 @@
   .puntos { display:flex; justify-content:center; gap:14px; margin:22px 0; }
   .puntos span { width:16px; height:16px; border-radius:50%; border:2px solid var(--pitaya); }
   .puntos span.lleno { background:var(--pitaya); }
-  .teclado { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
-  .teclado button { background:var(--tarjeta); border-radius:14px; padding:18px 0; font-size:24px; font-weight:700; box-shadow:var(--sombra); font-family:Sora, Manrope, sans-serif; }
-  .teclado button:active { background:var(--pitaya-suave); }
+  /* PIN como en el iPhone: todo al centro y teclas redondas */
+  #p-pin.activa { display:flex; flex-direction:column; align-items:center; text-align:center; min-height:calc(100vh - 110px); justify-content:center; }
+  body { position:relative; }
+  #p-pin .atras { position:absolute; top:calc(44px + env(safe-area-inset-top)); left:16px; }
+  .teclado { display:grid; grid-template-columns:repeat(3,78px); gap:16px 26px; justify-content:center; margin-top:6px; }
+  .teclado button { width:78px; height:78px; border-radius:50%; background:var(--tarjeta); font-size:30px; font-weight:600; box-shadow:var(--sombra); font-family:Sora, Manrope, sans-serif; display:grid; place-items:center; padding:0; }
+  .teclado button:active { background:var(--pitaya); color:#fff; }
+  .teclado button.borrar { background:none; box-shadow:none; font-size:24px; color:var(--suave); }
   .aviso { position:fixed; left:16px; right:16px; bottom:20px; max-width:488px; margin:0 auto; padding:14px 16px; border-radius:14px; font-weight:700; text-align:center; display:none; z-index:9; }
   .aviso.ok { background:var(--verde); color:#fff; }
   .aviso.mal { background:var(--rojo); color:#fff; }
@@ -78,7 +83,7 @@
 </style>
 </head>
 <body>
-  <div class="marca">VPS · VAPESCREW</div>
+  <div class="marca">VAPESCREW</div>
   <div class="red" id="red"></div>
   <div class="instalar" id="instalar">📲 Para que abra sin internet: toca <b>Compartir</b> (el cuadrito con flecha) y luego <b>"Agregar a pantalla de inicio"</b>. Usa la app desde ese ícono.</div>
 
@@ -313,7 +318,7 @@
   (function () {
     var t = ['1','2','3','4','5','6','7','8','9','','0','⌫'];
     $('teclado').innerHTML = t.map(function (k) {
-      return k === '' ? '<span></span>' : '<button onclick="tecla(\'' + k + '\')">' + k + '</button>';
+      return k === '' ? '<span></span>' : '<button' + (k === '⌫' ? ' class="borrar" aria-label="Borrar"' : '') + ' onclick="tecla(\'' + k + '\')">' + k + '</button>';
     }).join('');
   })();
   function pintarPuntos() {
