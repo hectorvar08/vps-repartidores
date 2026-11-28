@@ -42,6 +42,10 @@
   .op:active, .op.sel { border-color:var(--pitaya); background:var(--pitaya-suave); }
   .op small { display:block; color:var(--pitaya); font-weight:600; margin-top:4px; }
   .uno { grid-template-columns:1fr; }
+  .op-foto { display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:8px; padding:12px 8px 14px; background:#fff; }
+  .op-foto img, .op-foto .sin-foto { width:100%; aspect-ratio:1/1; object-fit:contain; border-radius:10px; display:block; }
+  .op-foto .sin-foto { background:var(--capa2); color:var(--tenue); font-family:Sora, Manrope, sans-serif; font-size:40px; font-weight:700; display:grid; place-items:center; }
+  .op-foto .nom { font-size:15px; font-weight:700; line-height:1.2; }
   .atras { background:none; color:var(--suave); font-size:15px; font-weight:600; padding:6px 0; }
   .paso { color:var(--suave); font-size:15px; font-weight:700; margin-top:8px; }
   .venta { padding:12px 0; border-top:1px solid var(--linea); }
@@ -430,11 +434,17 @@
   }
 
   // ---- Nueva venta ----
+  // Fotos de cada modelo (carpeta modelos/). Se busca por nombre sin espacios ni mayúsculas.
+  var FOTOS = { 'maskking40k':'maskking-40k', 'iplay50k':'iplay-50k', 'marysonic35k':'mary-sonic-35k', 'lostmarysonic':'mary-sonic-35k', 'tomoro50k':'tomoro-50k',
+    'geekbar25k':'geek-bar-25k', 'lostangel50k':'lost-angel-50k', 'lostmary35k':'lost-mary-35k', 'lostmaryultra':'lost-mary-35k', 'geekbar15k':'geek-bar-15k',
+    'iplayburst45k':'iplay-burst-45k', 'iplaybigmax':'iplay-big-max' };
+  function fotoModelo(n) { var k = FOTOS[String(n || '').toLowerCase().replace(/[^a-z0-9]/g, '')]; return k ? 'modelos/' + k + '.jpg' : ''; }
   function nuevaVenta() {
     if (S.verificando) return;
     S.venta = {};
     $('modelos').innerHTML = CAT.modelos.map(function (m, i) {
-      return '<button class="op" onclick="escogerModelo(' + i + ')">' + esc(m.nombre) + (m.precio ? '<small>' + dinero(m.precio) + '</small>' : '') + '</button>';
+      var f = fotoModelo(m.nombre);
+      return '<button class="op op-foto" onclick="escogerModelo(' + i + ')">' + (f ? '<img src="' + f + '" alt="" loading="lazy">' : '<span class="sin-foto">' + esc(m.nombre.charAt(0)) + '</span>') + '<span class="nom">' + esc(m.nombre) + '</span></button>';
     }).join('');
     ir('p-modelo');
   }

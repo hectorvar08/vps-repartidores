@@ -1,6 +1,6 @@
 // Guarda la app en el cel para que abra aunque no haya señal.
 // Al cambiar algo de la app, sube el número de VERSION para que los celulares bajen lo nuevo.
-var VERSION = 'vps-ventas-5';
+var VERSION = 'vps-ventas-6';
 var ARCHIVOS = ['./', 'index.html', 'manifest.json', 'icono-180.png', 'icono-192.png', 'icono-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -27,6 +27,13 @@ self.addEventListener('fetch', function (e) {
         new Promise(function (_, no) { setTimeout(no, 3000); })
       ]).catch(function () { return caches.match('index.html', { ignoreSearch: true }); })
     );
+    return;
+  }
+  // Fotos de modelos: se guardan la primera vez que se ven, para que salgan aunque no haya señal.
+  if (url.pathname.indexOf('/modelos/') !== -1) {
+    e.respondWith(caches.match(e.request).then(function (r) {
+      return r || fetch(e.request).then(function (res) { var c = res.clone(); caches.open(VERSION).then(function (k) { k.put(e.request, c); }); return res; });
+    }));
     return;
   }
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(function (r) { return r || fetch(e.request); }));
