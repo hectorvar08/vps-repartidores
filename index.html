@@ -440,22 +440,35 @@
     'geekbar25k':'geek-bar-25k', 'lostangel50k':'lost-angel-50k', 'lostmary35k':'lost-mary-35k', 'lostmaryultra':'lost-mary-35k', 'geekbar15k':'geek-bar-15k',
     'iplayburst45k':'iplay-burst-45k', 'iplaybigmax':'iplay-big-max' };
   function fotoModelo(n) { var k = FOTOS[String(n || '').toLowerCase().replace(/[^a-z0-9]/g, '')]; return k ? 'modelos/' + k + '.jpg' : ''; }
+  // TEMPORAL (28 nov): mientras Héctor hace el conteo, al anotar venta salen TODOS los modelos y sabores, aunque no haya piezas.
+  // Para regresar a solo lo que hay en stock, poner TODOS_TEMP = false.
+  var TODOS_TEMP = true;
+  function modelosVenta() {
+    if (!TODOS_TEMP || !CAT.todos) return CAT.modelos;
+    var precios = {}; CAT.modelos.forEach(function (m) { precios[m.nombre] = m.precio; });
+    if (!S.listaTodos || S.listaTodosDe !== CAT) {
+      S.listaTodos = CAT.todos.map(function (t) { return { nombre:t.nombre, sabores:t.sabores, precio:precios[t.nombre] || null }; });
+      S.listaTodosDe = CAT;
+    }
+    return S.listaTodos;
+  }
   function nuevaVenta() {
     if (S.verificando) return;
     S.venta = {};
     // Primero los que tienen foto (recuadros grandes) y abajo los que no (recuadros chicos, solo nombre).
     var conFoto = [], sinFoto = [];
-    CAT.modelos.forEach(function (m, i) { (fotoModelo(m.nombre) ? conFoto : sinFoto).push(i); });
+    var LM = modelosVenta();
+    LM.forEach(function (m, i) { (fotoModelo(m.nombre) ? conFoto : sinFoto).push(i); });
     $('modelos').innerHTML = conFoto.map(function (i) {
-      var m = CAT.modelos[i];
+      var m = LM[i];
       return '<button class="op op-foto" onclick="escogerModelo(' + i + ')"><img src="' + fotoModelo(m.nombre) + '" alt="" loading="lazy"><span class="nom">' + esc(m.nombre) + '</span></button>';
     }).join('') + (sinFoto.length ? '<div class="sin-foto-lista">' + sinFoto.map(function (i) {
-      return '<button class="op op-chico" onclick="escogerModelo(' + i + ')">' + esc(CAT.modelos[i].nombre) + '</button>';
+      return '<button class="op op-chico" onclick="escogerModelo(' + i + ')">' + esc(LM[i].nombre) + '</button>';
     }).join('') + '</div>' : '');
     ir('p-modelo');
   }
   function escogerModelo(i) {
-    var m = CAT.modelos[i]; S.venta.m = m; S.venta.modelo = m.nombre;
+    var m = modelosVenta()[i]; S.venta.m = m; S.venta.modelo = m.nombre;
     $('sabor-titulo').textContent = m.nombre + ': ¿qué sabor?';
     $('sabores').innerHTML = m.sabores.map(function (s, j) {
       return '<button class="op" onclick="escogerSabor(' + j + ')">' + esc(s) + '</button>';
