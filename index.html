@@ -454,7 +454,7 @@
     if (!TODOS_TEMP || !CAT.todos) return CAT.modelos;
     var precios = {}; CAT.modelos.forEach(function (m) { precios[m.nombre] = m.precio; });
     if (!S.listaTodos || S.listaTodosDe !== CAT) {
-      S.listaTodos = CAT.todos.map(function (t) { return { nombre:t.nombre, sabores:t.sabores, precio:precios[t.nombre] || null }; });
+      S.listaTodos = CAT.todos.map(function (t) { return { nombre:t.nombre, sabores:t.sabores, precio:precios[t.nombre] || t.precio || null }; });
       S.listaTodosDe = CAT;
     }
     return S.listaTodos;
