@@ -55,6 +55,11 @@
   .com { color:var(--verde); font-weight:700; }
   input { width:100%; font:inherit; font-size:22px; padding:14px; border-radius:12px; border:1px solid var(--linea); background:var(--tarjeta); color:var(--texto); margin-top:10px; box-shadow:var(--sombra); }
   input:focus { outline:none; border-color:var(--pitaya); }
+  .sugs { background:var(--tarjeta); border:1px solid var(--linea); border-radius:12px; margin-top:6px; overflow-y:auto; max-height:300px; box-shadow:var(--sombra); }
+  .sugs button { display:block; width:100%; text-align:left; padding:12px 14px; min-height:48px; border:none; border-top:1px solid var(--linea); background:none; font:inherit; font-size:17px; font-weight:700; color:var(--texto); }
+  .sugs button:first-child { border-top:none; }
+  .sugs button:active { background:var(--pitaya-suave); }
+  .sugs small { display:block; color:var(--suave); font-size:13px; font-weight:500; }
   .puntos { display:flex; justify-content:center; gap:14px; margin:22px 0; }
   .puntos span { width:16px; height:16px; border-radius:50%; border:2px solid var(--pitaya); }
   .puntos span.lleno { background:var(--pitaya); }
@@ -181,8 +186,9 @@
     <div id="origenes" class="rejilla"></div>
     <div id="caja-cliente" style="display:none">
       <div class="suave" style="margin-top:18px">¿Qué cliente fue?</div>
-      <input id="cliente-input" type="text" placeholder="Nombre o apodo y colonia" style="font-size:18px">
-      <button class="btn gris" onclick="$('cliente-input').value='Cliente nuevo'">Es cliente nuevo</button>
+      <input id="cliente-input" type="text" placeholder="Escribe: cli 54…" autocomplete="off" style="font-size:18px" oninput="sugerirCli(this.value)" onfocus="sugerirCli(this.value)">
+      <div id="cli-sug"></div>
+      <button class="btn gris" onclick="$('cliente-input').value='Cliente nuevo';$('cli-sug').innerHTML=''">Es cliente nuevo</button>
     </div>
     <button class="btn" onclick="seguirOrigen()">Continuar</button>
   </div>
@@ -358,6 +364,7 @@
   // ---- Inicio ----
   function recibir(r) {
     if (r.cat) { CAT = r.cat; guardar('vps-cat', CAT); }
+    if (r.clientes) guardar('vps-cli', r.clientes);
     S.hoy = r.hoy; S.hoy.nombre = S.nombre;
     if (S.hoy.deshacer) S.hoy.deshacer.fin = Date.now() + S.hoy.deshacer.segundos * 1000;
     guardar('vps-hoy', S.hoy); pintarHoy();
@@ -523,13 +530,31 @@
   function pedirOrigen(atras) {
     if (!CAT.origenes.length) { $('confirmar-atras').onclick = function () { ir(atras); }; pintarResumen(); ir('p-confirmar'); return; }
     $('origen-atras').onclick = function () { ir(atras); };
-    $('cliente-input').value = ''; $('caja-cliente').style.display = 'none'; S.venta.origen = '';
+    $('cliente-input').value = ''; $('cli-sug').innerHTML = ''; $('caja-cliente').style.display = 'none'; S.venta.origen = '';
     $('origenes').innerHTML = CAT.origenes.map(function (o, k) {
       return '<button class="op" onclick="escogerOrigen(' + k + ')">' + esc(o) + '</button>';
     }).join('');
     $('confirmar-atras').onclick = function () { ir('p-origen'); };
     ir('p-origen');
   }
+  // Sugerencias de clientes: los que EMPIEZAN con lo escrito ("cli 5" o "5" -> cli 5, cli 50, cli 52, cli 500...). Se guardan en el cel.
+  function normal(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
+  function sugerirCli(q) {
+    var caja = $('cli-sug'), n = normal(q), lista = leer('vps-cli', []) || [];
+    if (!n || !lista.length) { caja.innerHTML = ''; return; }
+    var sinCli = function (k) { return k.replace(/^cli\s*/, ''); }, q2 = sinCli(n), vistos = {};
+    var l = lista.filter(function (c) { var k = normal(c[0]); if (!k || vistos[k]) return false; vistos[k] = 1; return k !== n && (k.indexOf(n) === 0 || (q2 && sinCli(k).indexOf(q2) === 0)); });
+    var numDe = function (k) { var m = sinCli(normal(k)).match(/^(\d+)/); return m ? m[1] : null; };
+    l.sort(function (a, b) { var x = numDe(a[0]), y = numDe(b[0]);
+      if (x !== null && y !== null && x !== y) return x.length - y.length || Number(x) - Number(y);
+      return normal(a[0]) < normal(b[0]) ? -1 : 1; });
+    l = l.slice(0, 30); window._cliSugs = l;
+    caja.innerHTML = l.length ? '<div class="sugs">' + l.map(function (c, i) {
+      var info = (c[1] ? c[1] + (String(c[1]) === '1' ? ' pedido' : ' pedidos') : '') + (c[2] ? ' · hace ' + c[2] : '');
+      return '<button type="button" onmousedown="event.preventDefault()" onclick="escogerCli(' + i + ')">' + esc(c[0]) + (info ? '<small>' + esc(info) + '</small>' : '') + '</button>';
+    }).join('') + '</div>' : '';
+  }
+  function escogerCli(i) { $('cliente-input').value = window._cliSugs[i][0]; $('cli-sug').innerHTML = ''; }
   function escogerOrigen(k) {
     S.venta.origen = CAT.origenes[k];
     document.querySelectorAll('#origenes .op').forEach(function (b, i) { b.classList.toggle('sel', i === k); });
