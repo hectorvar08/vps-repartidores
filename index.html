@@ -550,8 +550,7 @@
       return normal(a[0]) < normal(b[0]) ? -1 : 1; });
     l = l.slice(0, 30); window._cliSugs = l;
     caja.innerHTML = l.length ? '<div class="sugs">' + l.map(function (c, i) {
-      var info = (c[1] ? c[1] + (String(c[1]) === '1' ? ' pedido' : ' pedidos') : '') + (c[2] ? ' · hace ' + c[2] : '');
-      return '<button type="button" onmousedown="event.preventDefault()" onclick="escogerCli(' + i + ')">' + esc(c[0]) + (info ? '<small>' + esc(info) + '</small>' : '') + '</button>';
+      return '<button type="button" onmousedown="event.preventDefault()" onclick="escogerCli(' + i + ')">' + esc(c[0]) + '</button>';
     }).join('') + '</div>' : '';
   }
   function escogerCli(i) { $('cliente-input').value = window._cliSugs[i][0]; $('cli-sug').innerHTML = ''; }
