@@ -327,10 +327,12 @@ var API = (function () {
     };
   }
 
+  var MALETAS = ['André', 'Alexis'];
   // Cada maleta: lo que trae (por sabor), lo que vendió desde el último surtido y sus movimientos.
   function maletasDe(R) {
     var movs = R.malMovs || [];
-    var nombres = R.repartidores.filter(function (x) { return x.activo; }).map(function (x) { return x.nombre; });
+    // Solo André y Alexis tienen maleta (6 dic). Si algún otro llegara a tener movimientos, también sale.
+    var nombres = MALETAS.slice();
     movs.forEach(function (m) { if (!nombres.some(function (n) { return mismo(n, m.repartidor); })) nombres.push(m.repartidor); });
     var orden = {}; R.modelos.forEach(function (m, i) { orden[m.nombre.toLowerCase()] = i; });
     var porSabor = function (lista) {
