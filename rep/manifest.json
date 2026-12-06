@@ -1,0 +1,22 @@
+{
+  "name": "VPS · Anotar ventas (nueva)",
+  "short_name": "Ventas nueva",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#EEEFF5",
+  "theme_color": "#EEEFF5",
+  "icons": [
+    {
+      "src": "../icono-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "../icono-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
