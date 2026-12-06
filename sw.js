@@ -1,6 +1,6 @@
 // Guarda la app en el cel para que abra aunque no haya señal.
 // Al cambiar algo de la app, sube el número de VERSION para que los celulares bajen lo nuevo.
-var VERSION = 'vps-ventas-12';
+var VERSION = 'vps-ventas-13';
 var ARCHIVOS = ['./', 'index.html', 'manifest.json', 'icono-180.png', 'icono-192.png', 'icono-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -15,7 +15,7 @@ self.addEventListener('activate', function (e) {
 
 self.addEventListener('fetch', function (e) {
   var url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;   // las ventas van directo a Google
+  if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;   // las ventas van directo a la base
   if (url.pathname.indexOf('/admin/') !== -1 || url.pathname.indexOf('/panel/') !== -1 || url.pathname.indexOf('/rep/') !== -1) return;   // la página del ícono de VPS Admin no es parte de esta app
   // La página: primero intenta la nueva (si hay señal rápido), si no, la guardada.
   if (e.request.mode === 'navigate') {

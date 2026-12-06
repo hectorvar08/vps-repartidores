@@ -231,8 +231,9 @@
   <div class="aviso" id="aviso"></div>
 
 <script>
-  // Las ventas llegan a la hoja por aquí (la misma app de Google de siempre).
-  var API = 'https://script.google.com/macros/s/AKfycbw93muixDqToQ7X2G6NCKz020r1G3JASLhWXQUcJ0r5RvyMHYUZiUU_IbQ3ia-FCJbW2w/exec';
+  // Las ventas van directo a la base nueva (Supabase), con el PIN de cada repartidor.
+  var SB_URL = 'https://phwdjcwpmzjbbvtguplr.supabase.co/rest/v1/rpc/';
+  var SB_KEY = 'sb_publishable_Grtt9GDtvbze35adJmvzUA_2jJo9HJs';
   var DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
   var CAT = null;
   var S = { nombre:null, pin:null, hoy:null, venta:{}, pinTmp:'', timer:null, enviando:false, reintento:null };
@@ -264,22 +265,58 @@
   function msg(e) { return String((e && e.message) || e).replace(/^Error: /, ''); }
   // Errores que vienen de la app (no de internet): no tiene caso reintentar.
   function esDeLaApp(e) { return !!(e && e.deLaApp); }
+  // Lo mismo de siempre (fallas, pagos, de dónde vino, 2 minutos para deshacer).
+  var FIJO = { fallas:['No prende', 'No jala', 'Sabe a quemado', 'Fuga de líquido', 'Se descargó rápido', 'Otra'],
+               pagos:['Efectivo', 'Transferencia', 'Efectivo y transferencia'], mixto:'Efectivo y transferencia',
+               origenes:['WhatsApp', 'Marketplace', 'Instagram', 'Grupo'], segDeshacer:120 };
+  function armarCat(c) {
+    var o = { nombres:c.nombres || [],
+      modelos:(c.modelos || []).filter(function (m) { return m.sabores.length; }).map(function (m) { return { nombre:m.nombre, precio:m.precio, sabores:m.sabores }; }),
+      todos:(c.modelos || []).filter(function (m) { return (m.todos || []).length; }).map(function (m) { return { nombre:m.nombre, precio:m.precio, sabores:m.todos }; }) };
+    for (var k in FIJO) o[k] = FIJO[k];
+    return o;
+  }
+  function etiquetaDia(iso) { var p = String(iso).split('-'); var d = new Date(+p[0], +p[1] - 1, +p[2]); return DIAS[d.getDay()] + ' ' + d.getDate(); }
+  function armarHoy(h) {
+    var ventas = (h.ventas || []).map(function (v) {
+      return { modelo:v.modelo, sabor:v.sabor, precio:Number(v.precio), comision:v.comision === null ? null : Number(v.comision), pago:v.pago,
+               fila:v.id, garantia:v.garantia || null, _hora:v.hora, _reg:v.registro };
+    });
+    var des = null, ult = ventas.filter(function (v) { return v._reg; }).pop();
+    if (ult) { var seg = FIJO.segDeshacer - (Date.now() - Date.parse(ult._hora)) / 1000; if (seg > 0) des = { id:ult._reg, segundos:Math.floor(seg), modelo:ult.modelo, sabor:ult.sabor }; }
+    return { dia:etiquetaDia(h.dia), ventas:ventas, comision:Number(h.comision) || 0, pendientes:h.pendientes || 0, deshacer:des };
+  }
+  var FUNCIONES = {
+    catalogo:  function () { return ['rep_catalogo', {}, armarCat]; },
+    inicio:    function (n, p) { return ['rep_inicio', { p_nombre:n, p_pin:p }, function (r) { return { hoy:armarHoy(r.hoy), cat:armarCat(r.cat), clientes:(r.cat.clientes || []).map(function (a) { return [a]; }) }; }]; },
+    registrar: function (n, p, v) { return ['rep_registrar', { p_nombre:n, p_pin:p, venta:v }, function (r) { return { hoy:armarHoy(r.hoy) }; }]; },
+    deshacer:  function (n, p, id) { return ['rep_deshacer', { p_nombre:n, p_pin:p, p_id:String(id) }, function (r) { return { hoy:armarHoy(r.hoy) }; }]; },
+    registrarGarantia: function (n, p, g) {
+      return ['rep_garantia', { p_nombre:n, p_pin:p, g:{ venta_id:g.fila ? String(g.fila) : '', modelo:g.modelo, sabor:g.sabor, falla:g.falla, mEnt:g.mEnt, sEnt:g.sEnt } },
+              function (r) { return { hoy:armarHoy(r.hoy), cat:armarCat(r.cat) }; }];
+    }
+  };
   function llamar(fn, args, ok, mal) {
     mal = mal || function (e) { aviso(msg(e), false); };
     if (navigator.onLine === false) { setTimeout(function () { mal(new Error('Sin internet')); }, 0); return; }
+    var f = FUNCIONES[fn].apply(null, args || []);
     var ctl = window.AbortController ? new AbortController() : null;
     var t = setTimeout(function () { if (ctl) ctl.abort(); }, 30000);
-    fetch(API, { method:'POST', body:JSON.stringify({ fn:fn, args:args }), redirect:'follow', signal:ctl ? ctl.signal : undefined })
-      .then(function (res) { return res.text(); })
-      .then(function (txt) {
-        clearTimeout(t);
-        var j; try { j = JSON.parse(txt); } catch (x) { return null; }
-        return j;
+    fetch(SB_URL + f[0], { method:'POST', headers:{ apikey:SB_KEY, 'Content-Type':'application/json' }, body:JSON.stringify(f[1]), signal:ctl ? ctl.signal : undefined })
+      .then(function (res) {
+        return res.text().then(function (txt) {
+          clearTimeout(t);
+          var j; try { j = JSON.parse(txt); } catch (x) { return null; }
+          if (res.status >= 500) return null;                          // la base no contestó bien: se reintenta como sin señal
+          if (!res.ok) return { error:(j && j.message) || 'No se pudo guardar.' };
+          if (j && j.error) return { error:j.error };
+          return { ok:true, r:j };
+        });
       }, function () { clearTimeout(t); return null; })
       .then(function (j) {
         // Fuera del try de internet: un error al pintar no debe confundirse con "sin señal".
         if (!j) { pintarRed(false); mal(new Error('Sin internet')); }
-        else if (j.ok) { pintarRed(true); ok(j.r); }
+        else if (j.ok) { pintarRed(true); ok(f[2](j.r)); }
         else { var e = new Error(j.error); e.deLaApp = true; mal(e); }
       });
   }
