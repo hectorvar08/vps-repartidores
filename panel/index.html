@@ -1909,9 +1909,9 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
     if (guardado) recibir(guardado);
     refrescar(false);
   });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && D && Date.now() - new Date(D.hora).getTime() > 60000) refrescar(false); });
-  // Cada minuto, mientras está abierta y sin un formulario abierto, trae lo nuevo (ventas de los repartidores).
-  setInterval(function () { if (!document.hidden && !PEND && !$('hoja').classList.contains('abierta')) refrescar(false); }, 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && D && !V.conteo && !V.conteoMal && Date.now() - new Date(D.hora).getTime() > 60000) refrescar(false); });
+  // Cada minuto, mientras está abierta y sin un formulario ni un conteo abierto (si no, borraría lo que va escribiendo), trae lo nuevo (ventas de los repartidores).
+  setInterval(function () { if (!document.hidden && !PEND && !V.conteo && !V.conteoMal && !$('hoja').classList.contains('abierta')) refrescar(false); }, 60000);
 })();
 </script>
 </body>
