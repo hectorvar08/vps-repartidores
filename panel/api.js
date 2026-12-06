@@ -1,0 +1,588 @@
+// VPS Admin — conexión con la base propia (Supabase). Arma los mismos datos que daba la hoja
+// (la misma forma que el viejo cargar()), así las pantallas no cambian.
+var SB_URL = 'https://phwdjcwpmzjbbvtguplr.supabase.co';
+var SB_KEY = 'sb_publishable_Grtt9GDtvbze35adJmvzUA_2jJo9HJs';
+var sb = window.SB_FAKE || supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+
+var API = (function () {
+  var DIAS_S = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  var MES_C = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  var MIXTO = 'Efectivo y transferencia';
+  var CACHE = null;   // última lectura cruda (para calcular cosas en las funciones que escriben)
+
+  // ---------- utilidades ----------
+  function pad(n) { return ('0' + n).slice(-2); }
+  function txt(x) { return String(x === null || x === undefined ? '' : x).replace(/\s+/g, ' ').trim(); }
+  function mismo(a, b) { return txt(a).toLowerCase() === txt(b).toLowerCase(); }
+  function num(x) { var n = Number(x); return x === '' || x === null || x === undefined || isNaN(n) ? null : n; }
+  function redondo(x) { return Math.round(Number(x)); }
+  // Fecha de hoy en Mexicali (el día cambia a las 5 a.m.)
+  function hoyIso() {
+    var p = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Tijuana', year: 'numeric', month: '2-digit', day: '2-digit' })
+      .format(new Date(Date.now() - 5 * 3600000));
+    return p;   // yyyy-mm-dd
+  }
+  function partes(iso) { return { y: +iso.slice(0, 4), m: +iso.slice(5, 7), d: +iso.slice(8, 10) }; }
+  function isoDe(y, m, d) { return y + '-' + pad(m) + '-' + pad(d); }
+  function diaSemana(iso) { var p = partes(iso); return new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay(); }
+  function diasDelMes(y, m) { return new Date(Date.UTC(y, m, 0)).getUTCDate(); }
+  function serial(iso) { var p = partes(iso); return Date.UTC(p.y, p.m - 1, p.d) / 86400000 + 25569; }
+  function dinero(x) { return '$' + Math.round(Number(x) || 0).toLocaleString('en-US'); }
+  function err(e) { if (e) throw new Error(e.message || String(e)); }
+  // Trae todas las filas (de 1000 en 1000)
+  async function todo(tabla, armar) {
+    var out = [], de = 0;
+    while (true) {
+      var q = sb.from(tabla).select('*');
+      if (armar) q = armar(q);
+      var r = await q.range(de, de + 999);
+      err(r.error);
+      out = out.concat(r.data || []);
+      if (!r.data || r.data.length < 1000) break;
+      de += 1000;
+    }
+    return out;
+  }
+  function mesActual() { var p = partes(hoyIso()); return { y: p.y, m: p.m, hoy: p.d, n: diasDelMes(p.y, p.m), ini: isoDe(p.y, p.m, 1), fin: isoDe(p.y, p.m, diasDelMes(p.y, p.m)) }; }
+  function fechaDia(d) { var M = mesActual(); return isoDe(M.y, M.m, Number(d)); }
+  function etiqueta(iso, cero) { var p = partes(iso); return DIAS_S[diaSemana(iso)] + ' ' + (cero ? pad(p.d) : p.d); }
+  function horaDe(iso) {   // hora para lo que se anota en un día que no es hoy: mediodía de ese día
+    return iso === hoyIso() ? new Date().toISOString() : new Date(iso + 'T12:00:00-08:00').toISOString();
+  }
+
+  // ---------- lectura ----------
+  async function leerTodo() {
+    var M = mesActual();
+    var enMes = function (q) { return q.gte('dia', M.ini).lte('dia', M.fin); };
+    var r = await Promise.all([
+      todo('modelos', function (q) { return q.order('orden').order('id'); }),
+      todo('sabores', function (q) { return q.order('orden').order('id'); }),
+      todo('stock'),
+      todo('ventas', function (q) { return q.order('hora').order('id'); }),
+      todo('mayoreo', function (q) { return q.order('hora').order('id'); }),
+      todo('mayoreo_items', function (q) { return q.order('id'); }),
+      todo('ventas_repartidor', function (q) { return enMes(q).order('hora').order('id'); }),
+      todo('perdidas', function (q) { return enMes(q).order('hora').order('id'); }),
+      todo('movimientos', function (q) { return q.order('hora').order('id'); }),
+      todo('garantias', function (q) { return q.order('hora').order('id'); }),
+      todo('dias', function (q) { return q.order('dia'); }),
+      todo('ajustes'),
+      todo('repartidores', function (q) { return q.order('orden').order('id'); }),
+      todo('clientes'),
+      todo('progreso', function (q) { return q.order('fecha').order('id'); })
+    ]);
+    var aj = {}; r[11].forEach(function (a) { aj[a.clave] = a.valor; });
+    return { M: M, modelos: r[0], sabores: r[1], stock: r[2], ventas: r[3].filter(function (v) { return !v.deshecha; }), mayoreo: r[4], mayItems: r[5],
+             reps: r[6], perdidas: r[7], movs: r[8], garantias: r[9], dias: r[10], aj: aj, repartidores: r[12], clientes: r[13], progreso: r[14] };
+  }
+
+  function armar(R) {
+    var M = R.M, A = R.aj, metas = A.metas || {}, neg = A.negocio || {};
+    var porVenta = Number(neg.restock_por_venta) || 370, extraMay = Number(neg.extra_mayoreo_pieza) || 20;
+    var costoModelo = {}; R.modelos.forEach(function (m) { costoModelo[m.nombre.toLowerCase()] = Number(m.costo) || 0; });
+
+    // Mayoreo por pedido (con sus totales, igual que la hoja)
+    var itemsDe = {}; R.mayItems.forEach(function (i) { (itemsDe[i.pedido_id] = itemsDe[i.pedido_id] || []).push(i); });
+    var pedidos = R.mayoreo.map(function (p) {
+      var it = itemsDe[p.id] || [], pz = 0, tot = 0, cos = 0;
+      it.forEach(function (i) { var c = (num(i.costo) !== null ? Number(i.costo) : costoModelo[txt(i.modelo).toLowerCase()] || 0) * i.piezas; pz += i.piezas; tot += Number(i.total) || 0; cos += c; i._costoTot = c; });
+      return { p: p, items: it, piezas: pz, total: tot, costo: cos, ganancia: tot - cos, restock: cos + extraMay * pz };
+    });
+
+    // ----- Ventas del mes, por día -----
+    var ventasMes = R.ventas.filter(function (v) { return v.dia >= M.ini && v.dia <= M.fin; });
+    var diasInfo = {}; R.dias.forEach(function (x) { diasInfo[x.dia] = x; });
+    var ventas = [];
+    for (var d = 1; d <= M.n; d++) {
+      var iso = isoDe(M.y, M.m, d);
+      ventas.push({ etiqueta: etiqueta(iso), fila: d, cerrado: !!(diasInfo[iso] && diasInfo[iso].cerrado), libres: 0,
+        ventas: ventasMes.filter(function (v) { return v.dia === iso; }).map(function (v) {
+          return { fila: v.id, modelo: v.modelo, sabor: v.sabor, precio: num(v.precio), costo: num(v.costo), comision: num(v.comision),
+                   ganancia: num(v.ganancia), pago: v.pago || '', quien: v.quien || '', origen: v.origen || '', cliente: v.cliente || '',
+                   efectivo: num(v.efectivo), transferencia: num(v.transferencia) };
+        }) });
+    }
+
+    // ----- Stock -----
+    var stockDe = {}; R.stock.forEach(function (s) { stockDe[s.sabor_id] = s; });
+    var piezasTot = 0, valorTot = 0;
+    var modelos = R.modelos.filter(function (m) { return m.activo; }).map(function (m) {
+      var sab = R.sabores.filter(function (s) { return s.modelo_id === m.id && s.activo; }).map(function (s) {
+        var st = stockDe[s.id] || { piezas: 0 }, p = Number(st.piezas) || 0;
+        var desde = s.conteo_en || '0000';
+        var vendidas = R.ventas.filter(function (v) { return v.hora > desde && mismo(v.modelo, m.nombre) && mismo(v.sabor, s.nombre); }).length;
+        var entradas = R.movs.filter(function (x) { return x.tipo === 'Entrada' && x.hora > desde && mismo(x.modelo, m.nombre) && mismo(x.sabor, s.nombre); })
+          .reduce(function (a, x) { return a + x.piezas; }, 0);
+        return { sabor: s.nombre, fila: s.id, piezas: p, objetivo: num(s.objetivo), faltan: s.objetivo ? Math.max(s.objetivo - p, 0) : null,
+                 conteo: num(s.conteo), vendidas: vendidas, entradas: entradas };
+      });
+      var pz = sab.reduce(function (a, s) { return a + s.piezas; }, 0);
+      piezasTot += pz; valorTot += (Number(m.costo) || 0) * pz;
+      return { nombre: m.nombre, fila: m.id, piezas: pz, costo: num(m.costo), objetivo: num(m.objetivo), sabores: sab };
+    });
+    var costoProm = piezasTot ? valorTot / piezasTot : 0;
+
+    // ----- Cierre diario (todos los días con datos, para restock acumulado) -----
+    var cierreDe = function (iso) {
+      var vs = R.ventas.filter(function (v) { return v.dia === iso; });
+      var ps = pedidos.filter(function (x) { return x.p.dia === iso && x.piezas > 0; });
+      var rs = R.reps.filter(function (x) { return x.dia === iso; });
+      var men = vs.length, myn = ps.length, mypz = ps.reduce(function (a, x) { return a + x.piezas; }, 0);
+      var gan = vs.reduce(function (a, v) { return a + (Number(v.ganancia) || 0); }, 0) + ps.reduce(function (a, x) { return a + x.ganancia; }, 0);
+      var restock = men * porVenta + ps.reduce(function (a, x) { return a + x.restock; }, 0) + rs.reduce(function (a, x) { return a + (Number(x.restock) || 0); }, 0);
+      return { men: men, myn: myn, mypz: mypz, gan: gan, restock: restock, reps: rs.length };
+    };
+    var dias = [];
+    for (var d2 = 1; d2 <= M.n; d2++) {
+      var iso2 = isoDe(M.y, M.m, d2), c = cierreDe(iso2), info = diasInfo[iso2] || {};
+      var total = c.men + c.myn;
+      var perd = R.perdidas.filter(function (x) { return x.dia === iso2; }).length;
+      dias.push({ d: d2, etiqueta: etiqueta(iso2, true), ventas: total, ganancia: c.gan, gasolina: num(info.gasolina), perdidas: perd,
+                  repartidores: c.reps, restock: total + c.reps ? c.restock : 0,
+                  crecio: c.restock && costoProm ? Math.round((c.restock / costoProm - (c.men + c.mypz) - c.reps) * 10) / 10 : null,
+                  desglose: total ? c.men + ' menudeo + ' + c.myn + ' mayoreo = ' + total + (c.mypz ? ' (' + c.mypz + ' piezas de mayoreo)' : '') : '' });
+    }
+
+    // ----- Restock disponible (desde el arranque de la base) -----
+    var desde = neg.restock_inicial_desde || M.ini;
+    var guardado = Number(neg.restock_inicial) || 0, diasVistos = {};
+    R.ventas.forEach(function (v) { if (v.dia >= desde) diasVistos[v.dia] = 1; });
+    pedidos.forEach(function (x) { if (x.p.dia >= desde) diasVistos[x.p.dia] = 1; });
+    R.reps.forEach(function (x) { if (x.dia >= desde) diasVistos[x.dia] = 1; });
+    Object.keys(diasVistos).forEach(function (iso) { guardado += cierreDe(iso).restock; });
+    var gastado = R.movs.filter(function (x) { return x.tipo === 'Entrada' && (x.dia || '') >= desde; }).reduce(function (a, x) {
+      var cu = num(x.costo) !== null ? Number(x.costo) : costoModelo[txt(x.modelo).toLowerCase()] || 0; return a + x.piezas * cu;
+    }, 0);
+    var restockDisp = guardado - gastado;
+
+    // ----- Actividad -----
+    var campos = A.actividad_campos || ['📸 Seguidos en IG', '🛒 Publicaciones Marketplace', '💬 Historias WhatsApp', '📱 Historias Instagram', '🏷️ Apodar clientes y quitar etiquetas'];
+    var md = metas.dia || {};
+    var actDias = [];
+    for (var d3 = 1; d3 <= M.n; d3++) {
+      var a = (diasInfo[isoDe(M.y, M.m, d3)] || {}).actividad || {};
+      var vals = campos.map(function (k) { return num(a[k]); });
+      var cumple = (Number(vals[0]) >= (md.seguidos || 1e9)) + (Number(vals[1]) >= (md.marketplace || 1e9)) + (Number(vals[2]) >= (md.historias || 1e9)) + (Number(vals[3]) >= 2) + (Number(vals[4]) >= 1);
+      actDias.push({ vals: vals, estado: vals.some(function (x) { return x !== null; }) || d3 < M.hoy ? cumple + ' de 5' + (cumple === 5 ? ' ✅' : '') : '' });
+    }
+
+    // ----- Metas -----
+    var hoyC = dias[M.hoy - 1] || { ventas: 0, ganancia: 0 }, actHoy = actDias[M.hoy - 1].vals;
+    var dow = diaSemana(isoDe(M.y, M.m, M.hoy)), lunes = M.hoy - ((dow + 6) % 7);
+    var sIni = Math.max(1, lunes), sFin = Math.min(M.n, lunes + 6);
+    var sumaDias = function (f, a1, b1) { var s = 0; for (var i = a1; i <= b1; i++) s += Number(f(i)) || 0; return s; };
+    var actSum = function (k, a1, b1) { return sumaDias(function (i) { return actDias[i - 1].vals[k]; }, a1, b1); };
+    var faltan = function (o, l) { return !o ? '' : l >= o ? '¡Listo! 🎉' : o - l; };
+    var metaFila = function (fila, nombre, obj, llevo, modo) {
+      var av = obj ? llevo / obj : null, estado, porDia = '—';
+      if (!obj) estado = 'Por definir';
+      else if (av >= 1) estado = '✅ Cumplida';
+      else if (modo === 'dia') estado = av >= 0.66 ? '🟡 Ya casi' : '🔴 Échale';
+      else if (modo === 'semana') estado = av >= (M.hoy - sIni + 1) / (sFin - sIni + 1) ? '🟢 Vas a buen ritmo' : '🟠 Vas atrasado';
+      else estado = av >= M.hoy / M.n ? '🟢 Vas a buen ritmo' : '🟠 Vas atrasado';
+      if (obj && av < 1 && modo === 'semana') porDia = Math.ceil((obj - llevo) / (sFin - M.hoy + 1));
+      if (obj && av < 1 && modo === 'mes') porDia = Math.ceil((obj - llevo) / (M.n - M.hoy + 1));
+      return { fila: fila, meta: nombre, objetivo: obj || null, llevo: llevo, faltan: faltan(obj, llevo), avance: av, estado: estado, porDia: modo === 'dia' ? '' : String(porDia) };
+    };
+    var ms = metas.semana || {}, mm = metas.mes || {};
+    var metaDia = [
+      metaFila(7, '💰 Ventas', md.ventas, hoyC.ventas, 'dia'), metaFila(8, '💵 Ganancia', md.ganancia, hoyC.ganancia, 'dia'),
+      metaFila(9, '📸 Seguidos en Instagram', md.seguidos, Number(actHoy[0]) || 0, 'dia'), metaFila(10, '🛒 Publicaciones en Marketplace', md.marketplace, Number(actHoy[1]) || 0, 'dia'),
+      metaFila(11, '💬 Historias en WhatsApp', md.historias, Number(actHoy[2]) || 0, 'dia')];
+    var semV = sumaDias(function (i) { return dias[i - 1].ventas; }, sIni, sFin), semG = sumaDias(function (i) { return dias[i - 1].ganancia; }, sIni, sFin);
+    var metaSem = [
+      metaFila(15, '💰 Ventas', ms.ventas, semV, 'semana'), metaFila(16, '💵 Ganancia', ms.ganancia, semG, 'semana'),
+      metaFila(17, '📸 Seguidos en Instagram', ms.seguidos, actSum(0, sIni, sFin), 'semana'), metaFila(18, '🛒 Publicaciones en Marketplace', ms.marketplace, actSum(1, sIni, sFin), 'semana'),
+      metaFila(19, '💬 Historias en WhatsApp', ms.historias, actSum(2, sIni, sFin), 'semana')];
+    var mesV = dias.reduce(function (s, x) { return s + x.ventas; }, 0), mesG = dias.reduce(function (s, x) { return s + x.ganancia; }, 0);
+    var diasMeta = dias.filter(function (x) { return md.ventas && x.ventas >= md.ventas; }).length;
+    var escal = (A.escalones || [200, 250, 300, 400, 500, 600, 700, 800]).map(Number);
+    var escObj = escal.filter(function (x) { return x > piezasTot; })[0] || Math.max.apply(null, escal);
+    var mDias = metaFila(28, '🔥 Días que llegué a mi meta de ventas', mm.dias_meta, diasMeta, 'mes');
+    mDias.estado = mDias.avance >= 1 ? '✅ Cumplida' : diasMeta + (M.n - M.hoy) >= (mm.dias_meta || 0) ? '🟢 Todavía se puede' : '🔴 Ya no alcanza'; mDias.porDia = '—';
+    var mStock = metaFila(29, '📦 Piezas en stock (escalón actual)', escObj, piezasTot, 'mes'); mStock.estado = 'Por definir'; mStock.porDia = '—';
+    var metaMes = [
+      metaFila(23, '💰 Ventas', mm.ventas, mesV, 'mes'), metaFila(24, '💵 Ganancia', mm.ganancia, mesG, 'mes'),
+      metaFila(25, '📸 Seguidos en Instagram', mm.seguidos, actSum(0, 1, M.n), 'mes'), metaFila(26, '🛒 Publicaciones en Marketplace', mm.marketplace, actSum(1, 1, M.n), 'mes'),
+      metaFila(27, '💬 Historias en WhatsApp', mm.historias, actSum(2, 1, M.n), 'mes'), mDias, mStock];
+    var vaAqui = escal.indexOf(escObj);
+    var escalones = escal.map(function (o, i) {
+      return { fila: 40 + i, meta: 'Escalón ' + (i + 1), objetivo: o, llevo: piezasTot, faltan: Math.max(o - piezasTot, 0), avance: o ? piezasTot / o : 0,
+               estado: piezasTot >= o ? '✅ Logrado' : i === vaAqui ? '👉 Vas aquí' : '⏳ Pendiente' };
+    });
+    var cumplidas = metaDia.filter(function (x) { return x.avance >= 1; }).length;
+    var hoyIsoS = isoDe(M.y, M.m, M.hoy);
+    var crecioHoy = dias[M.hoy - 1].crecio || 0, crecioMes = dias.reduce(function (s, x) { return s + (x.crecio || 0); }, 0);
+    var compraPz = costoProm ? restockDisp / costoProm : 0;
+    var metasOut = {
+      hoyEs: 'Hoy es ' + DIAS_S[dow].toLowerCase() + ' ' + pad(M.hoy) + ' de ' + MESES[M.m - 1] + '  ·  Semana (del ' + sIni + ' al ' + sFin + ')  ·  Día ' + M.hoy + ' de ' + M.n,
+      resumen: 'Hoy llevas ' + cumplidas + ' de 5 metas cumplidas', dia: metaDia, semana: metaSem, semanaTitulo: '📅 METAS DE LA SEMANA', mes: metaMes,
+      negocio: [
+        { fila: 33, dato: 'Guardado para restock por cada venta', valor: dinero(porVenta), num: porVenta },
+        { fila: 34, dato: 'Participación de repartidores (objetivo)', valor: Math.round((Number(neg.participacion_repartidores) || 0) * 100) + '%', num: Number(neg.participacion_repartidores) || 0 },
+        { fila: 35, dato: 'Extra de restock por pieza de mayoreo (se suma al costo)', valor: dinero(extraMay), num: extraMay },
+        { fila: 36, dato: 'Restock con el que arrancó la app (' + desde + ')', valor: dinero(neg.restock_inicial), num: Number(neg.restock_inicial) || 0 }],
+      escalonTxt: 'Hoy tienes ' + piezasTot + ' piezas  ·  Escalón ' + (vaAqui + 1) + ' de ' + escal.length + ': llegar a ' + escObj + '  ·  Te faltan ' + Math.max(escObj - piezasTot, 0),
+      escalones: escalones,
+      restock: [
+        { fila: 51, dato: '💰 Restock guardado', valor: dinero(guardado), num: guardado },
+        { fila: 52, dato: '🛒 Ya gastado en resurtir', valor: dinero(gastado), num: gastado },
+        { fila: 53, dato: '🏦 Restock disponible (si sale en negativo, es lo que te debes a ti)', valor: dinero(restockDisp), num: restockDisp },
+        { fila: 54, dato: '📦 Con ese dinero compras aprox. (piezas)', valor: String(Math.round(compraPz)), num: compraPz },
+        { fila: 55, dato: '🎯 Si resurtes hoy, llegarías a (piezas)', valor: String(Math.round(piezasTot + compraPz)), num: piezasTot + compraPz },
+        { fila: 56, dato: '🌱 Creciste hoy (piezas)', valor: String(crecioHoy), num: crecioHoy },
+        { fila: 57, dato: '🌱 Creciste este mes (piezas)', valor: String(Math.round(crecioMes * 10) / 10), num: crecioMes }]
+    };
+
+    // ----- Perdidas -----
+    var motivosLista = A.motivos_perdidas || [];
+    var perdidas = { dias: [], motivos: [] };
+    for (var d4 = 1; d4 <= M.n; d4++) {
+      var iso4 = isoDe(M.y, M.m, d4);
+      perdidas.dias.push({ etiqueta: etiqueta(iso4, true), fila: d4, items: R.perdidas.filter(function (x) { return x.dia === iso4; }).map(function (x) {
+        return { fila: x.id, modelo: x.modelo || '', sabor: x.sabor || '', ganancia: num(x.ganancia), motivo: x.motivo || '', notas: x.notas || '' };
+      }) });
+    }
+    perdidas.motivos = motivosLista.map(function (mo) { return { motivo: mo, veces: R.perdidas.filter(function (x) { return x.motivo === mo; }).length }; });
+
+    // ----- Ventas a repartidores -----
+    var repartidores = R.reps.map(function (x) {
+      return { fila: x.id, dia: etiqueta(x.dia, true), repartidor: x.repartidor, modelo: x.modelo, sabor: x.sabor, precio: num(x.precio), restock: num(x.restock), pago: x.pago || '' };
+    });
+
+    // ----- Mayoreo del mes -----
+    var mayoreo = pedidos.filter(function (x) { return x.p.dia >= M.ini && x.p.dia <= M.fin; }).map(function (x) {
+      return { fila: x.p.id, fecha: String(serial(x.p.dia)), dia: partes(x.p.dia).d, piezas: x.piezas, total: x.total, costo: x.costo, ganancia: x.ganancia, restock: x.restock,
+               renglones: x.items.length, notas: x.p.notas || '', pago: x.p.pago || '',
+               items: x.items.map(function (i, k) { return { fila: i.id, modelo: i.modelo, sabor: i.sabor, piezas: i.piezas, total: num(i.total), pago: x.p.pago || '', notas: k === 0 ? (x.p.notas || '') : '' }; }) };
+    });
+
+    // ----- Clientes -----
+    var hoyS = serial(hoyIso()), porCli = {};
+    R.ventas.forEach(function (v) {
+      var c = txt(v.cliente); if (!c || /^cliente nuevo$/i.test(c)) return;
+      var k = c.toLowerCase(), o = porCli[k] || (porCli[k] = { cliente: c, dias: {}, piezas: 0, ganancia: 0, ultimo: '', sab: {}, ori: {} });
+      o.dias[v.dia] = 1; o.piezas++; o.ganancia += Number(v.ganancia) || 0; if (v.dia > o.ultimo) o.ultimo = v.dia;
+      var s = v.sabor + ' (' + v.modelo + ')'; o.sab[s] = (o.sab[s] || 0) + 1;
+      if (v.origen) o.ori[v.origen] = (o.ori[v.origen] || 0) + 1;
+    });
+    var moda = function (o) { var b = '', n = 0; Object.keys(o).forEach(function (k) { if (o[k] > n) { n = o[k]; b = k; } }); return b; };
+    var lista = Object.keys(porCli).map(function (k) {
+      var o = porCli[k], hace = hoyS - serial(o.ultimo), p = partes(o.ultimo);
+      return { cliente: o.cliente, pedidos: Object.keys(o.dias).length, piezas: o.piezas, ganancia: o.ganancia, ultimo: p.d + ' ' + MES_C[p.m - 1],
+               hace: hace <= 0 ? 'Hoy' : hace === 1 ? '1 día' : hace + ' días', dias: Math.max(hace, 0), sabor: moda(o.sab),
+               estado: hace > 21 ? '🔴 Se te está yendo' : hace >= 14 ? '🟡 Escríbele' : '🟢 Al día', llego: moda(o.ori) || '–', _pri: hace > 21 ? 2 : hace >= 14 ? 1 : 3 };
+    }).sort(function (a, b) { return a._pri - b._pri || b.ganancia - a.ganancia; });
+    R.clientes.forEach(function (c) {
+      if (porCli[txt(c.apodo).toLowerCase()]) return;
+      lista.push({ cliente: c.apodo, pedidos: 0, piezas: 0, ganancia: 0, ultimo: '–', hace: '', dias: null, sabor: '', estado: '⚪ Sin compras', llego: '–' });
+    });
+    var telDe = {}; R.clientes.forEach(function (c) { telDe[txt(c.apodo).toLowerCase()] = c.telefono || ''; });
+    lista.forEach(function (c) { c.telefono = telDe[txt(c.cliente).toLowerCase()] || ''; delete c._pri; });
+    var ori = ((A.listas || {}).origenes || ['WhatsApp', 'Marketplace', 'Instagram', 'Grupo']);
+    var totO = ventasMes.filter(function (v) { return v.origen; }).length;
+    var origen = ori.map(function (o) {
+      var vs = ventasMes.filter(function (v) { return v.origen === o; });
+      return { origen: o, ventas: vs.length, pct: totO ? Math.round(vs.length / totO * 100) + '%' : '0%', ganancia: dinero(vs.reduce(function (a, v) { return a + (Number(v.ganancia) || 0); }, 0)) };
+    });
+    var mejor = origen.slice().sort(function (a, b) { return b.ventas - a.ventas; })[0];
+
+    // ----- Configuración -----
+    var L = A.listas || {}, precios = {};
+    R.modelos.forEach(function (m) { if (Number(m.precio) > 0) precios[m.nombre] = Number(m.precio); });
+    var nombresRep = R.repartidores.filter(function (x) { return x.activo; }).map(function (x) { return x.nombre; });
+    var config = { precios: precios, repartidores: nombresRep, quien: (L.quien_extra || ['Héctor']).concat(nombresRep),
+                   pagos: L.pagos || ['Efectivo', 'Transferencia', MIXTO], mixto: MIXTO, origenes: ori };
+
+    // ----- Garantías -----
+    var garantias = R.garantias.map(function (g) {
+      return { fila: g.id, fecha: serial(g.dia || hoyIso()), dia: g.dia ? etiqueta(g.dia) : '', quien: g.quien || '', modelo: g.modelo || '', sabor: g.sabor || '', falla: g.falla || '',
+               mEnt: g.m_ent || '', sEnt: g.s_ent || '', estado: g.estado || 'Pendiente', fechaRep: g.fecha_rep ? serial(g.fecha_rep.slice(0, 10)) : null,
+               repCon: g.rep_con || '', vFila: g.venta_id || null, firma: '' };
+    });
+
+    // ----- Progreso mes con mes -----
+    var prog = A.progreso || {}, diasTodos = {};
+    R.ventas.forEach(function (v) { diasTodos[v.dia] = 1; }); pedidos.forEach(function (x) { diasTodos[x.p.dia] = 1; });
+    var diario = Object.keys(diasTodos).sort().filter(function (iso) { return iso <= hoyIso(); }).map(function (iso) {
+      var c = cierreDe(iso);
+      return { f: iso, menudeo: c.men, mypz: c.mypz, myn: c.myn, gan: c.gan, cli: iso === hoyIso() ? lista.length : null, st: iso === hoyIso() ? piezasTot : null };
+    });
+    var progreso = { inicio: prog.inicio || M.ini, tope: Number(prog.tope) || 0, diario: diario, hoy: hoyIso(), mesHoja: M.ini.slice(0, 7),
+                     mano: R.progreso.map(function (x) { return { f: x.fecha, seg: num(x.seguidores), vis: num(x.vistas), cli: num(x.clientes), cliApp: num(x.clientes_app) }; }) };
+
+    return {
+      hoy: M.hoy, mes: MESES[M.m - 1] + ' ' + M.y, ventas: ventas, dias: dias,
+      actividad: { campos: campos, dias: actDias }, metas: metasOut,
+      stock: { modelos: modelos, hayConteo: R.sabores.some(function (s) { return s.conteo !== null; }), metaStock: escObj, restockDisp: restockDisp, piezas: piezasTot, valor: valorTot },
+      perdidas: perdidas, repartidores: repartidores, mayoreo: mayoreo,
+      clientes: { lista: lista, origen: origen, mejor: mejor && mejor.ventas ? mejor.origen : '' },
+      config: config, garantias: garantias, progreso: progreso, hora: new Date().toISOString()
+    };
+  }
+
+  async function cargar() { CACHE = await leerTodo(); return armar(CACHE); }
+
+  // ---------- escritura ----------
+  async function ins(t, o) { var r = await sb.from(t).insert(o).select(); err(r.error); return r.data; }
+  async function upd(t, o, campo, val) { var r = await sb.from(t).update(o).eq(campo, val); err(r.error); }
+  async function del(t, campo, val) { var r = await sb.from(t).delete().eq(campo, val); err(r.error); }
+  async function upsertDia(iso, cambios) {
+    var r = await sb.from('dias').select('*').eq('dia', iso); err(r.error);
+    var o = Object.assign({ dia: iso }, (r.data || [])[0] || {}, cambios);
+    var w = await sb.from('dias').upsert(o); err(w.error);
+  }
+  function limpiarVenta(v) {
+    var o = { modelo: txt(v.modelo), sabor: txt(v.sabor), precio: redondo(v.precio),
+              comision: v.comision === '' || v.comision === null || v.comision === undefined ? null : redondo(v.comision),
+              pago: String(v.pago || ''), quien: String(v.quien || ''), origen: String(v.origen || '') || null, cliente: txt(v.cliente).slice(0, 80) || null,
+              efectivo: null, transferencia: null };
+    if (!o.modelo || !o.sabor) throw new Error('Falta el modelo o el sabor.');
+    if (!(o.precio > 0)) throw new Error('Falta el precio.');
+    if (o.comision !== null && !(o.comision >= 0)) throw new Error('La comisión no está bien.');
+    if (['Efectivo', 'Transferencia', MIXTO].indexOf(o.pago) < 0) throw new Error('Falta cómo pagó.');
+    if (!o.quien) throw new Error('Falta quién entregó.');
+    if (o.pago === MIXTO) {
+      var e = redondo(v.efectivo), t = redondo(v.transferencia);
+      if (!(e >= 0 && t >= 0) || e + t !== o.precio) throw new Error('Efectivo + transferencia debe dar ' + o.precio + '.');
+      o.efectivo = e; o.transferencia = t;
+    }
+    return o;
+  }
+  function costoActual(modelo) {
+    var m = (CACHE ? CACHE.modelos : []).filter(function (x) { return mismo(x.nombre, modelo); })[0];
+    return m && num(m.costo) !== null ? Number(m.costo) : null;
+  }
+
+  var F = {
+    cargar: cargar,
+    ventaNueva: async function (d, venta) {
+      var o = limpiarVenta(venta), iso = fechaDia(d);
+      o.dia = iso; o.hora = horaDe(iso); o.anoto = 'admin'; o.costo = costoActual(o.modelo);
+      await ins('ventas', o); return cargar();
+    },
+    ventaEditar: async function (fila, firma, venta) {
+      var o = limpiarVenta(venta), viejo = (CACHE.ventas.filter(function (v) { return v.id === fila; })[0]) || {};
+      if (!mismo(viejo.modelo, o.modelo)) o.costo = costoActual(o.modelo);
+      await upd('ventas', o, 'id', fila); return cargar();
+    },
+    ventaComision: async function (fila, firma, comision) {
+      var c = comision === '' || comision === null ? null : redondo(comision);
+      if (c !== null && !(c >= 0)) throw new Error('La comisión no está bien.');
+      await upd('ventas', { comision: c }, 'id', fila); return cargar();
+    },
+    ventaBorrar: async function (fila) { await del('ventas', 'id', fila); return cargar(); },
+    cierreGuiado: async function (d, datos) {
+      for (var i = 0; i < (datos.comisiones || []).length; i++) {
+        var c = datos.comisiones[i];
+        if (c.valor === '' || c.valor === null || c.valor === undefined) continue;
+        var x = redondo(c.valor); if (!(x >= 0)) throw new Error('Una comisión no está bien.');
+        await upd('ventas', { comision: x }, 'id', c.fila);
+      }
+      var cambios = { cerrado: true };
+      if (datos.gasolina !== undefined) {
+        var g = datos.gasolina === '' || datos.gasolina === null ? null : redondo(datos.gasolina);
+        if (g !== null && !(g >= 0)) throw new Error('La gasolina no está bien.');
+        cambios.gasolina = g;
+      }
+      if (datos.actividad) cambios.actividad = actividadObj(datos.actividad);
+      await upsertDia(fechaDia(d), cambios); return cargar();
+    },
+    guardarGasolina: async function (d, valor) {
+      var x = valor === '' || valor === null ? null : redondo(valor);
+      if (x !== null && !(x >= 0)) throw new Error('La gasolina no está bien.');
+      await upsertDia(fechaDia(d), { gasolina: x }); return cargar();
+    },
+    guardarActividad: async function (d, valores) { await upsertDia(fechaDia(d), { actividad: actividadObj(valores) }); return cargar(); },
+    guardarMeta: async function (celda, valor) {
+      var x = Number(valor); if (!(x >= 0)) throw new Error('El valor no está bien.');
+      var f = Number(String(celda).replace(/\D/g, '')), A = CACHE.aj;
+      var metas = JSON.parse(JSON.stringify(A.metas || {})), neg = JSON.parse(JSON.stringify(A.negocio || {}));
+      var claves = ['ventas', 'ganancia', 'seguidos', 'marketplace', 'historias'];
+      if (f >= 7 && f <= 11) { metas.dia = metas.dia || {}; metas.dia[claves[f - 7]] = x; await guardarAjuste('metas', metas); }
+      else if (f >= 15 && f <= 19) { metas.semana = metas.semana || {}; metas.semana[claves[f - 15]] = x; await guardarAjuste('metas', metas); }
+      else if (f >= 23 && f <= 28) { metas.mes = metas.mes || {}; metas.mes[claves.concat(['dias_meta'])[f - 23]] = x; await guardarAjuste('metas', metas); }
+      else if (f >= 33 && f <= 36) { neg[['restock_por_venta', 'participacion_repartidores', 'extra_mayoreo_pieza', 'restock_inicial'][f - 33]] = x; await guardarAjuste('negocio', neg); }
+      else if (f >= 40 && f <= 47) { var e = (A.escalones || [200, 250, 300, 400, 500, 600, 700, 800]).slice(); e[f - 40] = x; await guardarAjuste('escalones', e); }
+      else throw new Error('Eso no se puede cambiar desde aquí.');
+      return cargar();
+    },
+    perdidaNueva: async function (d, p) {
+      if (!p.motivo) throw new Error('Falta el motivo.');
+      var iso = fechaDia(d);
+      await ins('perdidas', { dia: iso, hora: horaDe(iso), modelo: txt(p.modelo) || null, sabor: txt(p.sabor) || null,
+                              ganancia: p.ganancia === '' || p.ganancia === null || p.ganancia === undefined ? null : redondo(p.ganancia), motivo: p.motivo, notas: txt(p.notas) || null });
+      return cargar();
+    },
+    perdidaBorrar: async function (fila) { await del('perdidas', 'id', fila); return cargar(); },
+    repartidorNueva: async function (d, r) {
+      if (!r.repartidor || !r.modelo || !r.sabor || !(Number(r.precio) > 0)) throw new Error('Faltan datos.');
+      var iso = fechaDia(d);
+      await ins('ventas_repartidor', { dia: iso, hora: horaDe(iso), repartidor: r.repartidor, modelo: r.modelo, sabor: r.sabor, piezas: 1, precio: redondo(r.precio),
+                                       costo: costoActual(r.modelo), restock: Number((CACHE.aj.negocio || {}).restock_por_venta) || 370, pago: r.pago || null });
+      return cargar();
+    },
+    repartidorBorrar: async function (fila) { await del('ventas_repartidor', 'id', fila); return cargar(); },
+    mayoreoNuevo: async function (d, p) {
+      var items = (p.items || []).filter(function (x) { return x.modelo && x.sabor && Number(x.piezas) > 0; });
+      if (!items.length) throw new Error('Agrega al menos un modelo con piezas.');
+      var iso = fechaDia(d);
+      var ped = await ins('mayoreo', { dia: iso, hora: horaDe(iso), pago: p.pago || null, notas: txt(p.notas) || null });
+      await ins('mayoreo_items', items.map(function (x) {
+        return { pedido_id: ped[0].id, modelo: x.modelo, sabor: x.sabor, piezas: redondo(x.piezas), total: num(x.total) !== null ? redondo(x.total) : null, costo: costoActual(x.modelo) };
+      }));
+      return cargar();
+    },
+    garantiaNueva: async function (g) {
+      var t = function (x) { return txt(x).slice(0, 120); };
+      if (!t(g.modelo) || !t(g.sabor)) throw new Error('Falta el vape que salió malo.');
+      if (!t(g.falla)) throw new Error('Falta la falla.');
+      if (!t(g.mEnt) || !t(g.sEnt)) throw new Error('Falta por cuál se lo cambiaste.');
+      var hoy = hoyIso();
+      await ins('garantias', { dia: hoy, quien: t(g.quien) || null, modelo: t(g.modelo), sabor: t(g.sabor), falla: t(g.falla), m_ent: t(g.mEnt), s_ent: t(g.sEnt), venta_id: Number(g.fila) || null });
+      await ins('movimientos', { dia: hoy, tipo: 'Salida', modelo: t(g.mEnt), sabor: t(g.sEnt), piezas: 1,
+                                 notas: 'Garantía: cambio de ' + t(g.modelo) + ' ' + t(g.sabor) + ' (' + t(g.falla) + ')' + (t(g.quien) ? ' · ' + t(g.quien) : '') });
+      return cargar();
+    },
+    garantiaRepuesta: async function (fila, modelo, sabor, mRep, sRep) {
+      var g = pendiente(fila, modelo, sabor);
+      if (!mRep || !sRep) throw new Error('Falta qué pieza te dio el proveedor.');
+      await upd('garantias', { estado: 'Repuesta', fecha_rep: new Date().toISOString(), rep_con: mRep + ' · ' + sRep }, 'id', g.id);
+      await ins('movimientos', { dia: hoyIso(), tipo: 'Entrada', modelo: mRep, sabor: sRep, piezas: 1, costo: 0, notas: 'Garantía repuesta por el proveedor (' + modelo + ' ' + sabor + ')' });
+      return cargar();
+    },
+    garantiaBorrar: async function (fila, modelo, sabor) {
+      var g = pendiente(fila, modelo, sabor);
+      await upd('garantias', { estado: 'Borrada' }, 'id', g.id);
+      await ins('movimientos', { dia: hoyIso(), tipo: 'Entrada', modelo: g.m_ent, sabor: g.s_ent, piezas: 1, costo: 0, notas: 'Garantía borrada (se regresa la pieza)' });
+      return cargar();
+    },
+    stockEntrada: async function (e) {
+      var cant = redondo(e.cantidad);
+      if (!e.modelo || !e.sabor || !(cant > 0)) throw new Error('Faltan modelo, sabor o cantidad.');
+      await ins('movimientos', { dia: hoyIso(), tipo: e.tipo === 'Salida' ? 'Salida' : 'Entrada', modelo: e.modelo, sabor: e.sabor, piezas: cant,
+                                 costo: e.costo === '' || e.costo === null || e.costo === undefined ? null : Number(e.costo), notas: txt(e.notas) || null });
+      return cargar();
+    },
+    // Conteo físico: "tengo X piezas ahorita". Desde ese momento se suma y resta lo que pase.
+    stockConteo: async function (cambios) {
+      var ahora = new Date().toISOString();
+      for (var i = 0; i < (cambios || []).length; i++) {
+        var c = cambios[i], x = c.conteo === '' || c.conteo === null ? null : Math.max(0, redondo(c.conteo) || 0);
+        await upd('sabores', { conteo: x, conteo_en: x === null ? null : ahora }, 'id', Number(c.fila));
+      }
+      return cargar();
+    },
+    stockSaborAgregar: async function (modelo, sabor, piezas) { await agregarSabor(modelo, sabor, piezas); return cargar(); },
+    stockSaborQuitar: async function (fila) { await upd('sabores', { activo: false }, 'id', Number(fila)); return cargar(); },
+    stockSaborRenombrar: async function (fila, viejo, nuevo) {
+      nuevo = txt(nuevo).slice(0, 80); if (!nuevo) throw new Error('Escribe el nombre.');
+      var s = CACHE.sabores.filter(function (x) { return x.id === Number(fila); })[0]; if (!s) throw new Error('No encontré ese sabor. Actualiza.');
+      var m = CACHE.modelos.filter(function (x) { return x.id === s.modelo_id; })[0];
+      if (txt(viejo) === nuevo) return cargar();
+      if (CACHE.sabores.some(function (x) { return x.modelo_id === s.modelo_id && x.id !== s.id && x.activo && mismo(x.nombre, nuevo); })) throw new Error('Ya tienes ese sabor en ' + m.nombre + '.');
+      await upd('sabores', { nombre: nuevo }, 'id', s.id);
+      // Que lo ya vendido siga contando para ese sabor
+      var tablas = ['ventas', 'mayoreo_items', 'ventas_repartidor', 'movimientos'];
+      for (var i = 0; i < tablas.length; i++) {
+        var r = await sb.from(tablas[i]).update({ sabor: nuevo }).ilike('modelo', m.nombre).ilike('sabor', s.nombre); err(r.error);
+      }
+      return cargar();
+    },
+    stockModeloGuardar: async function (fila, modelo, costo, precio) {
+      var o = {};
+      if (costo !== '' && costo !== null && costo !== undefined) { var c = redondo(costo); if (!(c > 0)) throw new Error('Escribe un costo válido.'); o.costo = c; }
+      if (precio !== '' && precio !== null && precio !== undefined) { var p = redondo(precio); if (p > 0) o.precio = p; }
+      if (Object.keys(o).length) await upd('modelos', o, 'id', Number(fila));
+      return cargar();
+    },
+    stockModeloQuitar: async function (fila) { await upd('modelos', { activo: false }, 'id', Number(fila)); return cargar(); },
+    stockModeloAgregar: async function (nombre, costo, precio) {
+      nombre = txt(nombre).slice(0, 60); if (!nombre) throw new Error('Escribe el nombre del modelo.');
+      var c = redondo(costo); if (!(c > 0)) throw new Error('Escribe el costo por pieza.');
+      var ya = CACHE.modelos.filter(function (x) { return mismo(x.nombre, nombre); })[0];
+      var p = redondo(precio) > 0 ? redondo(precio) : null;
+      if (ya && ya.activo) throw new Error('Ya tienes el modelo ' + nombre + '.');
+      if (ya) await upd('modelos', { activo: true, costo: c, precio: p }, 'id', ya.id);
+      else await ins('modelos', { nombre: nombre, costo: c, precio: p, orden: CACHE.modelos.length });
+      return cargar();
+    },
+    resurtidoNuevo: async function (r) {
+      var items = (r && r.items) || [], pz = 0, costo = 0, filas = [];
+      for (var i = 0; i < items.length; i++) {
+        var x = items[i], n = redondo(x.piezas);
+        if (!x.modelo || !txt(x.sabor) || !(n > 0)) continue;
+        var sabor = await agregarSabor(x.modelo, x.sabor, 0, true);
+        var cu = x.costo === '' || x.costo === null || x.costo === undefined ? null : Number(x.costo);
+        pz += n; costo += n * (Number(cu) || 0);
+        filas.push({ dia: hoyIso(), tipo: 'Entrada', modelo: txt(x.modelo), sabor: sabor, piezas: n, costo: cu, notas: 'Resurtido' });
+      }
+      if (!filas.length) throw new Error('Ponle piezas a al menos un sabor.');
+      var pag = r.pagado === '' || r.pagado === null || r.pagado === undefined ? null : Number(r.pagado);
+      var nota = 'Resurtido ' + pz + ' pz' + (pag !== null && !isNaN(pag) ? ' · pagaste $' + pag + ' (costo $' + costo + (pag !== costo ? ', diferencia $' + (pag - costo) : '') + ')' : '') + (txt(r.notas) ? ' · ' + txt(r.notas).slice(0, 120) : '');
+      var res = await ins('resurtidos', { dia: hoyIso(), piezas: pz, costo: costo, pagado: pag, notas: txt(r.notas) || null });
+      filas.forEach(function (f, k) { f.resurtido_id = res[0].id; if (k === 0) f.notas = nota; });
+      if (pag !== null && !isNaN(pag) && pag !== costo)
+        filas.push({ dia: hoyIso(), tipo: 'Entrada', modelo: '(Ajuste resurtido)', sabor: 'Diferencia vs costo', piezas: 1, costo: pag - costo, notas: 'Resurtido: pagaste $' + pag + ', costo $' + costo, resurtido_id: res[0].id });
+      await ins('movimientos', filas);
+      return cargar();
+    },
+    clienteRenombrar: async function (viejo, nuevo) {
+      nuevo = txt(nuevo).slice(0, 80); if (!nuevo) throw new Error('Escribe el apodo.');
+      if (mismo(viejo, nuevo) && txt(viejo) === nuevo) return cargar();
+      var r = await sb.from('ventas').update({ cliente: nuevo }).ilike('cliente', txt(viejo)); err(r.error);
+      var c = CACHE.clientes.filter(function (x) { return mismo(x.apodo, viejo); })[0];
+      if (c) {
+        var ya = CACHE.clientes.filter(function (x) { return mismo(x.apodo, nuevo) && !mismo(x.apodo, viejo); })[0];
+        if (ya) { if (!ya.telefono && c.telefono) await upd('clientes', { telefono: c.telefono }, 'apodo', ya.apodo); await del('clientes', 'apodo', c.apodo); }
+        else await upd('clientes', { apodo: nuevo }, 'apodo', c.apodo);
+      }
+      return cargar();
+    },
+    progresoAnotar: async function (seguidores, vistas, clientes) {
+      var n = function (x) { var v = Number(String(x === null || x === undefined ? '' : x).replace(/[^\d.]/g, '')); return String(x || '').trim() === '' || isNaN(v) ? null : v; };
+      var seg = n(seguidores), vis = n(vistas), cli = n(clientes);
+      if (seg === null && vis === null && cli === null) throw new Error('Escribe al menos un número.');
+      var D = armar(CACHE);
+      await ins('progreso', { fecha: hoyIso(), seguidores: seg, vistas: vis, clientes: cli, clientes_app: cli !== null ? D.clientes.lista.length : null });
+      return cargar();
+    }
+  };
+
+  function actividadObj(valores) {
+    var campos = CACHE.aj.actividad_campos || [], o = {};
+    (valores || []).slice(0, 5).forEach(function (x, i) { if (x !== '' && x !== null && x !== undefined && campos[i]) o[campos[i]] = Math.max(0, redondo(x) || 0); });
+    return o;
+  }
+  async function guardarAjuste(clave, valor) { var r = await sb.from('ajustes').upsert({ clave: clave, valor: valor }); err(r.error); }
+  function pendiente(fila, modelo, sabor) {
+    var g = CACHE.garantias.filter(function (x) { return x.id === Number(fila); })[0];
+    if (!g || !mismo(g.modelo, modelo) || !mismo(g.sabor, sabor)) throw new Error('No encontré esa garantía. Actualiza.');
+    if ((g.estado || 'Pendiente') !== 'Pendiente') throw new Error('Esa garantía ya no está pendiente.');
+    return g;
+  }
+  async function agregarSabor(modelo, sabor, piezas, siYaEsta) {
+    sabor = txt(sabor).slice(0, 80); if (!sabor) throw new Error('Escribe el sabor.');
+    var m = CACHE.modelos.filter(function (x) { return mismo(x.nombre, modelo); })[0];
+    if (!m) throw new Error('No encontré el modelo ' + modelo + '.');
+    var ya = CACHE.sabores.filter(function (x) { return x.modelo_id === m.id && mismo(x.nombre, sabor); })[0];
+    if (ya && ya.activo) { if (siYaEsta) return ya.nombre; throw new Error('Ese sabor ya está en ' + m.nombre + '.'); }
+    var n = Math.max(0, redondo(piezas) || 0), ahora = new Date().toISOString();
+    if (ya) await upd('sabores', { activo: true, conteo: n, conteo_en: ahora }, 'id', ya.id);
+    else { var nu = await ins('sabores', { modelo_id: m.id, nombre: sabor, conteo: n, conteo_en: ahora, orden: CACHE.sabores.length }); CACHE.sabores.push(nu[0]); }
+    return ya ? ya.nombre : sabor;
+  }
+
+  // Igual que google.script.run: llamar(fn, args) → promesa con los datos completos ya actualizados
+  async function llamar(fn, args) {
+    if (!F[fn]) throw new Error('Falta la función ' + fn);
+    if (!window.SB_FAKE) {
+      var ses = await sb.auth.getSession();
+      if (!ses.data || !ses.data.session) { var l = document.getElementById('login'); if (l) l.style.display = 'flex'; throw new Error('Vuelve a entrar con tu correo.'); }
+    }
+    if (fn !== 'cargar' && !CACHE) CACHE = await leerTodo();
+    return F[fn].apply(null, args || []);
+  }
+  return { llamar: llamar, hoyIso: hoyIso, _armar: armar, _leer: leerTodo };
+})();
