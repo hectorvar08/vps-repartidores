@@ -70,11 +70,12 @@ var API = (function () {
       todo('ajustes'),
       todo('repartidores', function (q) { return q.order('orden').order('id'); }),
       todo('clientes'),
-      todo('progreso', function (q) { return q.order('fecha').order('id'); })
+      todo('progreso', function (q) { return q.order('fecha').order('id'); }),
+      todo('maleta_movs', function (q) { return q.order('hora').order('id'); }).catch(function () { return []; })
     ]);
     var aj = {}; r[11].forEach(function (a) { aj[a.clave] = a.valor; });
     return { M: M, modelos: r[0], sabores: r[1], stock: r[2], ventas: r[3].filter(function (v) { return !v.deshecha; }), mayoreo: r[4], mayItems: r[5],
-             reps: r[6], perdidas: r[7], movs: r[8], garantias: r[9], dias: r[10], aj: aj, repartidores: r[12], clientes: r[13], progreso: r[14] };
+             reps: r[6], perdidas: r[7], movs: r[8], garantias: r[9], dias: r[10], aj: aj, repartidores: r[12], clientes: r[13], progreso: r[14], malMovs: r[15] };
   }
 
   function armar(R) {
@@ -110,18 +111,22 @@ var API = (function () {
     var modelos = R.modelos.filter(function (m) { return m.activo; }).map(function (m) {
       var sab = R.sabores.filter(function (s) { return s.modelo_id === m.id && s.activo; }).map(function (s) {
         var st = stockDe[s.id] || { piezas: 0 }, p = Number(st.piezas) || 0;
+        var casa = st.casa === undefined || st.casa === null ? p : Number(st.casa) || 0, enMal = Number(st.maletas) || 0;
         var desde = s.conteo_en || '0000';
         var vendidas = R.ventas.filter(function (v) { return v.hora > desde && mismo(v.modelo, m.nombre) && mismo(v.sabor, s.nombre); }).length;
         var entradas = R.movs.filter(function (x) { return x.tipo === 'Entrada' && x.hora > desde && mismo(x.modelo, m.nombre) && mismo(x.sabor, s.nombre); })
           .reduce(function (a, x) { return a + x.piezas; }, 0);
         return { sabor: s.nombre, fila: s.id, piezas: p, objetivo: num(s.objetivo), faltan: s.objetivo ? Math.max(s.objetivo - p, 0) : null,
-                 conteo: num(s.conteo), vendidas: vendidas, entradas: entradas };
+                 conteo: num(s.conteo), vendidas: vendidas, entradas: entradas, casa: casa, maletas: enMal };
       });
       var pz = sab.reduce(function (a, s) { return a + s.piezas; }, 0);
       piezasTot += pz; valorTot += (Number(m.costo) || 0) * pz;
       return { nombre: m.nombre, fila: m.id, piezas: pz, costo: num(m.costo), objetivo: num(m.objetivo), sabores: sab };
     });
     var costoProm = piezasTot ? valorTot / piezasTot : 0;
+
+    // ----- Maletas de los repartidores (6 dic) -----
+    var maletas = maletasDe(R);
 
     // ----- Cierre diario (todos los días con datos, para restock acumulado) -----
     var cierreDe = function (iso) {
@@ -318,8 +323,40 @@ var API = (function () {
       stock: { modelos: modelos, hayConteo: R.sabores.some(function (s) { return s.conteo !== null; }), metaStock: escObj, restockDisp: restockDisp, piezas: piezasTot, valor: valorTot },
       perdidas: perdidas, repartidores: repartidores, mayoreo: mayoreo,
       clientes: { lista: lista, origen: origen, mejor: mejor && mejor.ventas ? mejor.origen : '' },
-      config: config, garantias: garantias, progreso: progreso, hora: new Date().toISOString()
+      config: config, garantias: garantias, progreso: progreso, maletas: maletas, hora: new Date().toISOString()
     };
+  }
+
+  // Cada maleta: lo que trae (por sabor), lo que vendió desde el último surtido y sus movimientos.
+  function maletasDe(R) {
+    var movs = R.malMovs || [];
+    var nombres = R.repartidores.filter(function (x) { return x.activo; }).map(function (x) { return x.nombre; });
+    movs.forEach(function (m) { if (!nombres.some(function (n) { return mismo(n, m.repartidor); })) nombres.push(m.repartidor); });
+    var orden = {}; R.modelos.forEach(function (m, i) { orden[m.nombre.toLowerCase()] = i; });
+    var porSabor = function (lista) {
+      var o = {};
+      lista.forEach(function (x) {
+        var k = txt(x.modelo).toLowerCase() + '|' + txt(x.sabor).toLowerCase();
+        if (!o[k]) o[k] = { modelo: txt(x.modelo), sabor: txt(x.sabor), piezas: 0 };
+        o[k].piezas += x.n;
+      });
+      return Object.keys(o).map(function (k) { return o[k]; }).sort(function (a, b) {
+        return (orden[a.modelo.toLowerCase()] || 0) - (orden[b.modelo.toLowerCase()] || 0) || a.modelo.localeCompare(b.modelo) || a.sabor.localeCompare(b.sabor);
+      });
+    };
+    return nombres.map(function (n) {
+      var mm = movs.filter(function (m) { return mismo(m.repartidor, n); });
+      var vm = R.ventas.filter(function (v) { return mismo(v.maleta, n); });
+      var trae = porSabor(mm.map(function (m) { return { modelo: m.modelo, sabor: m.sabor, n: m.piezas }; })
+                   .concat(vm.map(function (v) { return { modelo: v.modelo, sabor: v.sabor, n: -1 }; }))).filter(function (x) { return x.piezas !== 0; });
+      var surt = mm.filter(function (m) { return m.tipo === 'Surtir'; }), ult = surt.length ? surt[surt.length - 1].hora : null;
+      var desde = ult || (mm.length ? mm[0].hora : null);
+      var vendio = desde ? porSabor(vm.filter(function (v) { return v.hora > desde; }).map(function (v) { return { modelo: v.modelo, sabor: v.sabor, n: 1 }; })) : [];
+      var deCasa = desde ? porSabor(R.ventas.filter(function (v) { return !v.maleta && mismo(v.quien, n) && v.hora > desde; }).map(function (v) { return { modelo: v.modelo, sabor: v.sabor, n: 1 }; })) : [];
+      var hist = mm.slice(-40).reverse().map(function (m) { return { fila: m.id, hora: m.hora, dia: m.dia ? etiqueta(m.dia) : '', tipo: m.tipo, modelo: m.modelo, sabor: m.sabor, piezas: m.piezas, notas: m.notas || '' }; });
+      return { nombre: n, piezas: trae.reduce(function (a, x) { return a + Math.max(0, x.piezas); }, 0), trae: trae, ultimoSurtido: ult,
+               vendio: vendio, deCasa: deCasa, historial: hist, tiene: mm.length > 0 };
+    });
   }
 
   async function cargar() { CACHE = await leerTodo(); return armar(CACHE); }
@@ -484,7 +521,7 @@ var API = (function () {
       if (CACHE.sabores.some(function (x) { return x.modelo_id === s.modelo_id && x.id !== s.id && x.activo && mismo(x.nombre, nuevo); })) throw new Error('Ya tienes ese sabor en ' + m.nombre + '.');
       await upd('sabores', { nombre: nuevo }, 'id', s.id);
       // Que lo ya vendido siga contando para ese sabor
-      var tablas = ['ventas', 'mayoreo_items', 'ventas_repartidor', 'movimientos'];
+      var tablas = ['ventas', 'mayoreo_items', 'ventas_repartidor', 'movimientos', 'maleta_movs'];
       for (var i = 0; i < tablas.length; i++) {
         var r = await sb.from(tablas[i]).update({ sabor: nuevo }).ilike('modelo', m.nombre).ilike('sabor', s.nombre); err(r.error);
       }
@@ -540,6 +577,38 @@ var API = (function () {
       }
       return cargar();
     },
+    // Maletas: tipo 'Surtir' (de tu casa a su maleta) o 'Regresar' (de su maleta a tu casa).
+    maletaMover: async function (rep, tipo, items, notas) {
+      rep = txt(rep); if (!rep) throw new Error('Falta el repartidor.');
+      if (tipo !== 'Surtir' && tipo !== 'Regresar') throw new Error('Tipo no válido.');
+      var mal = maletasDe(CACHE).filter(function (m) { return mismo(m.nombre, rep); })[0] || { trae: [] };
+      var filas = [];
+      (items || []).forEach(function (x) {
+        var n = redondo(x.piezas); if (!x.modelo || !txt(x.sabor) || !(n > 0)) return;
+        if (tipo === 'Regresar') {
+          var t = mal.trae.filter(function (y) { return mismo(y.modelo, x.modelo) && mismo(y.sabor, x.sabor); })[0];
+          if (!t || t.piezas < n) throw new Error(rep + ' solo trae ' + (t ? t.piezas : 0) + ' de ' + x.modelo + ' ' + x.sabor + '.');
+        }
+        filas.push({ dia: hoyIso(), repartidor: rep, tipo: tipo, modelo: txt(x.modelo), sabor: txt(x.sabor), piezas: tipo === 'Surtir' ? n : -n, notas: txt(notas).slice(0, 120) || null });
+      });
+      if (!filas.length) throw new Error('Ponle piezas a al menos un sabor.');
+      await ins('maleta_movs', filas);
+      return cargar();
+    },
+    // Conteo de la maleta: "trae X". Se guarda la diferencia como ajuste.
+    maletaConteo: async function (rep, cambios) {
+      rep = txt(rep);
+      var mal = maletasDe(CACHE).filter(function (m) { return mismo(m.nombre, rep); })[0] || { trae: [] }, filas = [];
+      (cambios || []).forEach(function (c) {
+        if (c.conteo === '' || c.conteo === null || c.conteo === undefined) return;
+        var x = Math.max(0, redondo(c.conteo) || 0);
+        var t = mal.trae.filter(function (y) { return mismo(y.modelo, c.modelo) && mismo(y.sabor, c.sabor); })[0], antes = t ? t.piezas : 0;
+        if (x !== antes) filas.push({ dia: hoyIso(), repartidor: rep, tipo: 'Ajuste', modelo: txt(c.modelo), sabor: txt(c.sabor), piezas: x - antes, notas: 'Conteo: traía ' + antes + ', contaste ' + x });
+      });
+      if (filas.length) await ins('maleta_movs', filas);
+      return cargar();
+    },
+    maletaBorrarMov: async function (fila) { await del('maleta_movs', 'id', Number(fila)); return cargar(); },
     progresoAnotar: async function (seguidores, vistas, clientes) {
       var n = function (x) { var v = Number(String(x === null || x === undefined ? '' : x).replace(/[^\d.]/g, '')); return String(x || '').trim() === '' || isNaN(v) ? null : v; };
       var seg = n(seguidores), vis = n(vistas), cli = n(clientes);

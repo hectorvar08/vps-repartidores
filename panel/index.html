@@ -228,6 +228,11 @@
   .mas-item .ico svg { width:22px; height:22px; }
   .mas-item .txt { flex:1; }
   .mas-item .txt small { display:block; color:var(--suave); font-size:13px; }
+  .maletas { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
+  .maleta-card { text-align:left; background:var(--capa); border-radius:var(--r-chico); padding:12px 14px; box-shadow:var(--sombra); }
+  .maleta-card small { display:block; color:var(--suave); font-size:12px; }
+  .maleta-card b { font-family:Sora, sans-serif; font-size:20px; }
+  .tag-mal { display:inline-block; font-size:12px; font-weight:700; padding:2px 8px; border-radius:8px; background:var(--capa2); color:var(--suave); }
   .volver { display:inline-flex; align-items:center; gap:6px; color:var(--suave); font-weight:700; min-height:44px; }
   .volver svg { width:18px; height:18px; stroke:currentColor; }
 
@@ -286,12 +291,12 @@
   .login form { width:100%; max-width:360px; display:flex; flex-direction:column; gap:10px; margin-top:8px; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="api.js?v=1"></script>
+<script src="api.js?v=2"></script>
 
 <script>
 // ===================== Estado =====================
 var D = null;                          // todo lo que viene de la hoja
-var V = { tab:'hoy', diaSel:null, sub:null, filtroStock:'', conteo:false };
+var V = { tab:'hoy', diaSel:null, sub:null, filtroStock:'', conteo:false, maleta:null, conteoMal:false };
 var COLORES = { 'Héctor':'#5B63E6', 'André':'#E8871E', 'Néstor':'#0F9A82', 'Isabela':'#D93A76', 'Alexis':'#D7383F' };
 var ICON = {
   hoy:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -401,7 +406,7 @@ $('tabs').innerHTML = TABS.map(function (t) {
   return '<button id="tab-' + t[0] + '" onclick="irTab(\'' + t[0] + '\')">' + svg(t[0]) + t[1] + '</button>';
 }).join('');
 function irTab(t, sub) {
-  V.tab = t; V.sub = sub || null; V.conteo = false;
+  V.tab = t; V.sub = sub || null; V.conteo = false; V.maleta = null; V.conteoMal = false;
   pintar(); window.scrollTo(0, 0);
 }
 function pintar() {
@@ -1013,9 +1018,11 @@ function borrarPerdida(fila, motivo, d) {
 
 // ===================== STOCK =====================
 function pintarStock() {
+  if (V.maleta && D.maletas) { pintarMaleta(); return; }
   var s = D.stock;
   var h = cabeza('Stock', s.hayConteo ? 'Piezas al día con tus ventas' : 'Todavía sin conteo');
   h += '<div class="resumen-dia"><div><small>Piezas</small><b>' + entero(s.piezas) + '</b></div><div><small>Valor</small><b>' + dinero(s.valor) + '</b></div><div><small>Restock disp.</small><b>' + dinero(s.restockDisp) + '</b></div></div>';
+  if (!V.conteo) h += maletasHtml();
   if (!s.hayConteo && !V.conteo) h += '<div class="caja" style="margin-top:12px"><b>Haz tu conteo</b><div class="suave" style="font-size:14px;margin-top:4px">Cuenta las piezas que tienes de cada sabor y escríbelas. Desde ahí el stock baja solo con cada venta.</div></div>';
   if (!V.conteo) h += '<button class="btn" style="margin-top:12px" onclick="abrirResurtido()">Resurtido</button>';
   h += '<div class="dos" style="margin-top:10px"><button class="btn sec" onclick="abrirEntrada()">Entrada o salida suelta</button><button class="btn sec" onclick="V.conteo=!V.conteo;pintar()">' + (V.conteo ? 'Cancelar conteo' : 'Hacer conteo') + '</button></div>';
@@ -1034,8 +1041,8 @@ function listaStock() {
     h += '<details class="modelo-stock"' + (f || V.conteo ? ' open' : '') + '><summary><div style="flex:1"><b>' + esc(m.nombre) + '</b><div class="tenue">' + m.sabores.length + ' sabores · costo ' + dinero(m.costo) + (bajos ? ' · <span class="bajo">' + bajos + ' bajos</span>' : '') + '</div></div>' +
          '<span class="num" style="font-size:20px;font-weight:700">' + (s.hayConteo ? entero(m.piezas) : '—') + '</span>' + svg('flecha', 'class="flecha"') + '</summary><div class="sabores">';
     sabs.forEach(function (x) {
-      h += '<div class="renglon"' + (V.conteo ? '' : ' style="cursor:pointer" onclick="abrirSabor(' + x.fila + ')"') + '><div class="crece">' + esc(x.sabor) + '<div class="tenue">' + (x.vendidas ? x.vendidas + ' vendidas este mes' : 'sin ventas este mes') + (x.entradas ? ' · +' + x.entradas + ' entradas' : '') + '</div></div>';
-      if (V.conteo) h += '<input class="entrada num" style="width:80px;text-align:center" inputmode="numeric" data-fila="' + x.fila + '" data-sabor="' + esc(x.sabor) + '" data-antes="' + (s.hayConteo && x.conteo !== null ? x.piezas : '') + '" value="' + (s.hayConteo && x.conteo !== null ? x.piezas : '') + '" placeholder="0">';
+      h += '<div class="renglon"' + (V.conteo ? '' : ' style="cursor:pointer" onclick="abrirSabor(' + x.fila + ')"') + '><div class="crece">' + esc(x.sabor) + '<div class="tenue">' + (x.vendidas ? x.vendidas + ' vendidas este mes' : 'sin ventas este mes') + (x.entradas ? ' · +' + x.entradas + ' entradas' : '') + (x.maletas ? ' · ' + x.casa + ' en casa, ' + x.maletas + ' en maletas' : '') + '</div></div>';
+      if (V.conteo) h += '<input class="entrada num" style="width:80px;text-align:center" inputmode="numeric" data-fila="' + x.fila + '" data-sabor="' + esc(x.sabor) + '" data-antes="' + (s.hayConteo && x.conteo !== null ? x.casa : '') + '" value="' + (s.hayConteo && x.conteo !== null ? x.casa : '') + '" placeholder="0">';
       else h += '<span class="num ' + (s.hayConteo && x.piezas <= 2 ? 'bajo' : '') + '" style="font-size:18px">' + (s.hayConteo ? x.piezas : '—') + '</span>';
       h += '</div>';
     });
@@ -1140,6 +1147,158 @@ function guardarConteo() {
   if (!cambios.length) { toast('No cambiaste ningún número', false); return; }
   var b = $('b-conteo'); b.disabled = true; b.textContent = 'Guardando ' + cambios.length + '…';
   servidor('stockConteo', [cambios], function () { V.conteo = false; pintar(); toast('Conteo guardado'); }, function () { b.disabled = false; b.textContent = 'Guardar conteo'; });
+}
+// ===================== MALETAS (6 dic) =====================
+// Cada repartidor tiene su maleta en su casa. Surtir pasa piezas de tu casa a su maleta (el total no cambia).
+// Sus ventas se descuentan solas de su maleta; si ese sabor no lo trae, de tu casa. Ellos no ven su maleta en su app.
+function maletaDe(n) { return (D.maletas || []).filter(function (m) { return m.nombre === n; })[0] || null; }
+function haceDias(iso) {
+  if (!iso) return '';
+  var h = Math.round((Date.now() - new Date(iso).getTime()) / 3600000);
+  return h < 1 ? 'hace un rato' : h < 24 ? 'hace ' + h + ' h' : h < 48 ? 'ayer' : 'hace ' + Math.round(h / 24) + ' días';
+}
+function maletasHtml() {
+  if (!D.maletas || !D.maletas.length) return '';
+  return '<h2>Maletas</h2><div class="maletas">' + D.maletas.map(function (m, i) {
+    var v = m.vendio.reduce(function (a, x) { return a + x.piezas; }, 0);
+    return '<button class="maleta-card" onclick="abrirMaleta(' + i + ')"><small>🧳 ' + esc(m.nombre) + '</small><b>' + entero(m.piezas) + '</b> <span class="tenue">' + (m.piezas === 1 ? 'pieza' : 'piezas') + '</span>' +
+      '<small>' + (!m.tiene ? 'Sin surtir todavía' : v ? 'Vendió ' + v + ' desde que la surtiste' : m.ultimoSurtido ? 'Surtida ' + haceDias(m.ultimoSurtido) : '') + '</small></button>';
+  }).join('') + '</div>';
+}
+function abrirMaleta(i) { V.maleta = D.maletas[i].nombre; V.conteoMal = false; pintar(); window.scrollTo(0, 0); }
+function listaPorModelo(items, fnDer) {
+  var g = {}, ord = [];
+  items.forEach(function (x) { if (!g[x.modelo]) { g[x.modelo] = []; ord.push(x.modelo); } g[x.modelo].push(x); });
+  return ord.map(function (mo) {
+    var tot = g[mo].reduce(function (a, x) { return a + x.piezas; }, 0);
+    return '<div class="caja" style="margin-top:8px"><div class="fila"><b>' + esc(mo) + '</b><span class="num tenue">' + tot + ' pz</span></div>' +
+      g[mo].map(function (x) { return '<div class="renglon"><div class="crece">' + esc(x.sabor) + '</div>' + fnDer(x) + '</div>'; }).join('') + '</div>';
+  }).join('');
+}
+function pintarMaleta() {
+  var m = maletaDe(V.maleta);
+  if (!m) { V.maleta = null; pintarStock(); return; }
+  var vend = m.vendio.reduce(function (a, x) { return a + x.piezas; }, 0), casa = m.deCasa.reduce(function (a, x) { return a + x.piezas; }, 0);
+  var h = '<button class="volver" onclick="V.maleta=null;V.conteoMal=false;pintar();window.scrollTo(0,0)">' + svg('atras') + 'Stock</button>';
+  h += cabeza('Maleta de ' + esc(m.nombre), entero(m.piezas) + (m.piezas === 1 ? ' pieza' : ' piezas') + (m.ultimoSurtido ? ' · surtida ' + haceDias(m.ultimoSurtido) : ''));
+  if (!V.conteoMal) {
+    h += '<button class="btn" onclick="abrirSurtir(\'Surtir\')">Surtir maleta</button>';
+    if (vend) h += '<button class="btn sec" onclick="abrirSurtir(\'Surtir\',true)">Reponer lo que vendió (' + vend + ')</button>';
+    if (m.piezas) h += '<div class="dos" style="margin-top:10px"><button class="btn sec" onclick="abrirSurtir(\'Regresar\')">Regresar a casa</button><button class="btn sec" onclick="V.conteoMal=true;pintar()">Contar maleta</button></div>';
+    if (m.tiene) {
+      h += '<h2>Vendió de su maleta' + (m.ultimoSurtido ? ' desde el último surtido' : '') + '</h2>';
+      h += vend ? listaPorModelo(m.vendio, function (x) { return '<span class="num" style="font-size:18px">' + x.piezas + '</span>'; }) : '<div class="caja vacio">Nada todavía.</div>';
+      if (casa) h += '<div class="tenue" style="margin:14px 2px 0">También vendió ' + casa + (casa === 1 ? ' pieza' : ' piezas') + ' que no traía en su maleta (salieron de tu casa):</div>' +
+        listaPorModelo(m.deCasa, function (x) { return '<span class="num" style="font-size:18px">' + x.piezas + '</span>'; });
+    }
+  } else {
+    h += '<div class="caja"><b>Cuenta lo que trae</b><div class="suave" style="font-size:14px;margin-top:4px">Escribe cuántas trae de cada sabor. Si no cuadra, se ajusta (lo que falte se descuenta del total).</div></div>';
+  }
+  h += '<h2>Lo que trae</h2>';
+  var trae = m.trae.filter(function (x) { return x.piezas > 0 || V.conteoMal; });
+  if (!trae.length) h += '<div class="caja vacio">' + (m.tiene ? 'Su maleta está vacía.' : 'Todavía no le surtes nada. Toca "Surtir maleta".') + '</div>';
+  else h += '<div id="lista-maleta">' + listaPorModelo(trae, function (x) {
+    if (!V.conteoMal) return '<span class="num ' + (x.piezas <= 0 ? 'bajo' : '') + '" style="font-size:18px">' + x.piezas + '</span>';
+    return '<input class="entrada num" style="width:80px;text-align:center" inputmode="numeric" data-modelo="' + esc(x.modelo) + '" data-sabor="' + esc(x.sabor) + '" data-antes="' + x.piezas + '" value="' + x.piezas + '">';
+  }) + '</div>';
+  if (V.conteoMal) {
+    h += '<button class="btn" id="b-conteo-mal" style="position:sticky;bottom:calc(var(--nav) + var(--abajo) + 12px);margin-top:14px" onclick="guardarConteoMaleta()">Guardar conteo</button>' +
+         '<button class="btn sec" onclick="V.conteoMal=false;pintar()">Cancelar</button>';
+  } else if (m.historial.length) {
+    var NOM = { Surtir:'Surtiste', Regresar:'Regresó a casa', Ajuste:'Ajuste por conteo', Garantia:'Garantía' };
+    h += '<details class="modelo-stock" style="margin-top:16px"><summary><div style="flex:1"><b>Movimientos de la maleta</b><div class="tenue">Surtidos, regresos y ajustes</div></div>' + svg('flecha', 'class="flecha"') + '</summary><div class="sabores">' +
+      m.historial.map(function (x) {
+        return '<div class="renglon"><div class="crece">' + esc(x.modelo) + ' · ' + esc(x.sabor) + '<div class="tenue">' + esc(NOM[x.tipo] || x.tipo) + ' · ' + esc(x.dia) + '</div></div>' +
+          '<span class="num" style="font-size:17px">' + (x.piezas > 0 ? '+' : '') + x.piezas + '</span>' +
+          '<button class="tenue" style="padding:6px 0 6px 10px" aria-label="Borrar" onclick="borrarMovMaleta(' + x.fila + ')">✕</button></div>';
+      }).join('') + '</div></details>';
+  }
+  $('v-stock').innerHTML = h;
+}
+function borrarMovMaleta(fila) {
+  if (!confirm('¿Borrar este movimiento de la maleta? Las piezas regresan a como estaban antes.')) return;
+  servidor('maletaBorrarMov', [fila], function () { toast('Movimiento borrado'); });
+}
+function guardarConteoMaleta() {
+  var cambios = [];
+  document.querySelectorAll('#lista-maleta input[data-modelo]').forEach(function (e) {
+    if (e.value !== e.dataset.antes) cambios.push({ modelo:e.dataset.modelo, sabor:e.dataset.sabor, conteo:e.value });
+  });
+  if (!cambios.length) { toast('No cambiaste ningún número', false); return; }
+  var b = $('b-conteo-mal'); b.disabled = true; b.textContent = 'Guardando…';
+  servidor('maletaConteo', [V.maleta, cambios], function () { V.conteoMal = false; pintar(); toast('Conteo de la maleta guardado'); }, function () { b.disabled = false; b.textContent = 'Guardar conteo'; });
+}
+// Surtir / regresar: escoges modelo, salen sus sabores con −/+ (como el resurtido).
+var SM = {};
+function smCasa(mo, sa) { var m = D.stock.modelos.filter(function (x) { return x.nombre === mo; })[0], s = m && m.sabores.filter(function (y) { return y.sabor === sa; })[0]; return s ? s.casa : 0; }
+function smTrae(mo, sa) { var t = maletaDe(V.maleta).trae.filter(function (x) { return x.modelo.toLowerCase() === mo.toLowerCase() && x.sabor.toLowerCase() === sa.toLowerCase(); })[0]; return t ? t.piezas : 0; }
+function smSabores(mo) {
+  if (SM.tipo === 'Regresar') return maletaDe(V.maleta).trae.filter(function (x) { return x.modelo === mo && x.piezas > 0; }).map(function (x) { return x.sabor; });
+  return sabores(mo);
+}
+function abrirSurtir(tipo, reponer) {
+  SM = { tipo:tipo, modelos:[], notas:'' };
+  if (reponer) {
+    maletaDe(V.maleta).vendio.forEach(function (x) {
+      var g = SM.modelos.filter(function (y) { return y.modelo === x.modelo; })[0];
+      if (!g) { g = { modelo:x.modelo, sabores:smSabores(x.modelo), cant:{} }; SM.modelos.push(g); }
+      if (g.sabores.indexOf(x.sabor) < 0) g.sabores.push(x.sabor);
+      g.cant[x.sabor] = String(x.piezas);
+    });
+  }
+  if (!SM.modelos.length) SM.modelos.push({ modelo:'' });
+  pintarFormSurtir(); abrirHoja(null);
+}
+function guardarFilasSm() {
+  SM.modelos.forEach(function (g, i) { (g.sabores || []).forEach(function (s, k) { var e = $('sm-c-' + i + '-' + k); if (e) g.cant[s] = e.value; }); });
+  if ($('sm-notas')) SM.notas = $('sm-notas').value;
+}
+function smEscoger(i, nombre) { guardarFilasSm(); SM.modelos[i] = { modelo:nombre, sabores:smSabores(nombre), cant:{} }; pintarFormSurtir(); }
+function smMas(i, k, d) { var e = $('sm-c-' + i + '-' + k); if (!e) return; var n = Math.max(0, (parseInt(e.value, 10) || 0) + d); e.value = n ? n : ''; smTotal(); }
+function smTotal() {
+  var pz = 0;
+  SM.modelos.forEach(function (g, i) { (g.sabores || []).forEach(function (s, k) { var e = $('sm-c-' + i + '-' + k); pz += e ? (parseInt(e.value, 10) || 0) : 0; }); });
+  var b = $('sm-guardar'); if (b) b.textContent = (SM.tipo === 'Surtir' ? 'Surtir ' : 'Regresar ') + (pz ? pz + (pz === 1 ? ' pieza' : ' piezas') : '');
+}
+function pintarFormSurtir() {
+  var sur = SM.tipo === 'Surtir', usados = SM.modelos.map(function (g) { return g.modelo; });
+  var lista = sur ? D.stock.modelos.filter(function (m) { return m.sabores.length; }).map(function (m) { return m.nombre; })
+                  : maletaDe(V.maleta).trae.filter(function (x) { return x.piezas > 0; }).map(function (x) { return x.modelo; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
+  var h = '<div class="agarre"></div><h3>' + (sur ? 'Surtir maleta de ' : 'Regresar a casa · ') + esc(V.maleta) + '</h3><div class="tenue">' +
+    (sur ? 'Lo que le das pasa de tu casa a su maleta. Tu total no cambia.' : 'Lo que te regresa pasa de su maleta a tu casa.') + '</div>';
+  SM.modelos.forEach(function (g, i) {
+    h += '<div class="caja" style="background:var(--capa2);margin-top:14px">';
+    if (!g.modelo) {
+      h += '<div class="fila"><b>Escoge el modelo</b>' + (SM.modelos.length > 1 ? '<button class="tenue" onclick="guardarFilasSm();SM.modelos.splice(' + i + ',1);pintarFormSurtir()">Quitar</button>' : '') + '</div>';
+      h += '<div class="chips" style="margin-top:10px">' + lista.filter(function (m) { return usados.indexOf(m) < 0; }).map(function (m) {
+        return '<button class="chip" style="background:var(--capa)" onclick="smEscoger(' + i + ',\'' + esc(m).replace(/'/g, "\\'") + '\')">' + esc(m) + '</button>'; }).join('') + '</div>';
+    } else {
+      h += '<div class="fila"><b>' + esc(g.modelo) + '</b><button class="tenue" onclick="guardarFilasSm();SM.modelos.splice(' + i + ',1);if(!SM.modelos.length)SM.modelos.push({modelo:\'\'});pintarFormSurtir()">Quitar</button></div>';
+      g.sabores.forEach(function (s, k) {
+        var c = smCasa(g.modelo, s), t = smTrae(g.modelo, s);
+        h += '<div class="renglon" style="gap:8px"><div class="crece" style="min-width:0">' + esc(s) + '<div class="tenue"><span' + (sur && c <= 0 ? ' class="bajo"' : '') + '>' + c + ' en casa</span> · trae ' + t + '</div></div>' +
+          '<button class="chip" style="min-width:44px;background:var(--capa)" onclick="smMas(' + i + ',' + k + ',-1)">−</button>' +
+          '<input class="entrada num" style="width:58px;min-height:44px;padding:8px 4px;text-align:center" id="sm-c-' + i + '-' + k + '" inputmode="numeric" placeholder="0" value="' + esc(g.cant[s] || '') + '" oninput="smTotal()">' +
+          '<button class="chip" style="min-width:44px;background:var(--capa)" onclick="smMas(' + i + ',' + k + ',1)">+</button></div>';
+      });
+    }
+    h += '</div>';
+  });
+  if (SM.modelos.every(function (g) { return g.modelo; }) && lista.length > SM.modelos.length) h += '<button class="btn sec" style="margin-top:10px" onclick="guardarFilasSm();SM.modelos.push({modelo:\'\'});pintarFormSurtir()">Agregar otro modelo</button>';
+  h += '<div class="campo"><label for="sm-notas">Notas</label><input class="entrada" id="sm-notas" placeholder="(opcional)" value="' + esc(SM.notas || '') + '"></div>';
+  h += '<div class="error-campo" id="sm-error"></div><div style="margin-top:18px"><button class="btn" id="sm-guardar" onclick="guardarSurtir()">Guardar</button><button class="btn sec" onclick="cerrarHoja()">Cancelar</button></div>';
+  $('hoja').innerHTML = h;
+  smTotal();
+}
+function guardarSurtir() {
+  guardarFilasSm();
+  var items = [];
+  SM.modelos.forEach(function (g) { if (!g.modelo) return; g.sabores.forEach(function (s) { var n = parseInt(g.cant[s], 10) || 0; if (n > 0) items.push({ modelo:g.modelo, sabor:s, piezas:n }); }); });
+  if (!items.length) { $('sm-error').textContent = 'Ponle piezas a al menos un sabor'; return; }
+  var pz = items.reduce(function (a, x) { return a + x.piezas; }, 0), b = $('sm-guardar'); b.disabled = true; b.textContent = 'Guardando…';
+  servidor('maletaMover', [V.maleta, SM.tipo, items, SM.notas || ''], function () {
+    cerrarHoja(); toast(SM.tipo === 'Surtir' ? 'Maleta surtida: +' + pz + (pz === 1 ? ' pieza' : ' piezas') : 'Regresó ' + pz + (pz === 1 ? ' pieza' : ' piezas') + ' a tu casa');
+  }, function (e) { b.disabled = false; smTotal(); $('sm-error').textContent = msg(e); });
 }
 // Resurtido rápido: escoges el modelo, salen TODOS sus sabores (también en 0) con −/+, y se guarda todo de una
 // como Entradas en Movimientos stock. Lo que pagas se descuenta del restock disponible.
