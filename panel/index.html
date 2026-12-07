@@ -507,7 +507,7 @@ function guardarAct() {
 
 // ===================== CORTE DEL REPARTIDOR =====================
 // Solo las ventas de hoy del repartidor elegido. Se pone en ceros solo cuando cambia el día (D.hoy viene de la hoja).
-var CORTE_QUIENES = ['André', 'Alexis', 'Néstor', 'Isabela'];
+var CORTE_QUIENES = ['André', 'Alexis', 'Isabela'];  // 7 dic: Néstor ya no trabaja (sus ventas viejas siguen)
 function corteElegido(d) {
   var q = leerLocal('vps-corte');
   if (CORTE_QUIENES.indexOf(q) >= 0) return q;

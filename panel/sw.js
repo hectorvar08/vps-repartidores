@@ -1,5 +1,5 @@
 // VPS Admin: guarda la app en el cel para que abra rápido. Los datos siempre se piden frescos a la base.
-var VERSION = 'vps-panel-4';
+var VERSION = 'vps-panel-5';
 var ARCHIVOS = ['./', 'index.html', 'api.js?v=3', 'manifest.json'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(ARCHIVOS); }).then(function () { return self.skipWaiting(); }));
