@@ -90,6 +90,15 @@
   .tag-dia { color:var(--pitaya); font-size:12px; font-weight:600; }
   .instalar { background:var(--pitaya-suave); border-radius:14px; padding:12px 14px; font-size:14px; color:var(--texto); margin:0 0 12px; display:none; }
   .dos label { color:var(--suave); font-size:14px; display:block; margin-top:12px; }
+  /* Barra de abajo (8 dic): Ventas de hoy / Menú, como en VPS Admin. Solo André y Alexis (traen maleta). */
+  .barra-abajo { position:fixed; left:0; right:0; bottom:0; background:rgba(255,255,255,.92); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); border-top:1px solid var(--linea); padding-bottom:env(safe-area-inset-bottom, 0px); z-index:6; display:none; }
+  .barra-abajo .tabs { max-width:520px; margin:0 auto; display:grid; grid-template-columns:1fr 1fr; height:64px; }
+  .barra-abajo button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; color:var(--tenue); font-size:12px; font-weight:700; }
+  .barra-abajo svg { width:24px; height:24px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .barra-abajo button.activa { color:var(--pitaya); }
+  body.con-barra { padding-bottom:calc(96px + env(safe-area-inset-bottom, 0px)); }
+  body.con-barra .barra-abajo { display:block; }
+  body.con-barra .aviso { bottom:calc(84px + env(safe-area-inset-bottom, 0px)); }
 </style>
 </head>
 <body>
@@ -228,15 +237,32 @@
     <button class="btn" id="g-boton" onclick="enviarGarantia()">🛠 REGISTRAR GARANTÍA</button>
   </div>
 
+  <!-- Menú (solo imágenes, para copiar o guardar) -->
+  <div id="p-menu" class="pantalla">
+    <div class="fila">
+      <h1>Tu menú</h1>
+      <button class="atras" onclick="cargarMenu(true)">↻</button>
+    </div>
+    <div class="suave" style="margin-bottom:10px">Escoge las imágenes y cópialas para pegarlas en el chat del cliente, o guárdalas.</div>
+    <div id="menu-fotos"><div class="cargando">Armando tu menú…</div></div>
+  </div>
+
+  <nav class="barra-abajo" id="barra-abajo"><div class="tabs">
+    <button id="tab-ventas" onclick="ir('p-inicio')"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>Ventas de hoy</button>
+    <button id="tab-menu" onclick="ir('p-menu');cargarMenu(false)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>Menú</button>
+  </div></nav>
+
   <div class="aviso" id="aviso"></div>
 
+<script src="../menu/menu.js?v=1"></script>
+<script>MenuVPS.base = '../menu/';</script>
 <script>
   // Las ventas van directo a la base nueva (Supabase), con el PIN de cada repartidor.
   var SB_URL = 'https://phwdjcwpmzjbbvtguplr.supabase.co/rest/v1/rpc/';
   var SB_KEY = 'sb_publishable_Grtt9GDtvbze35adJmvzUA_2jJo9HJs';
   var DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
   var CAT = null;
-  var S = { nombre:null, pin:null, hoy:null, venta:{}, pinTmp:'', timer:null, enviando:false, reintento:null };
+  var S = { nombre:null, pin:null, hoy:null, venta:{}, pinTmp:'', timer:null, enviando:false, reintento:null, menuOk:false };
 
   // ---- Memoria del celular ----
   function leer(k, def) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
@@ -255,6 +281,14 @@
   function ir(id) {
     document.querySelectorAll('.pantalla').forEach(function (p) { p.classList.remove('activa'); });
     $(id).classList.add('activa'); window.scrollTo(0, 0);
+    pintarBarra();
+  }
+  // La barra de abajo solo sale en Ventas de hoy y Menú, y solo a quien trae maleta.
+  function pintarBarra() {
+    var act = document.querySelector('.pantalla.activa'), id = act ? act.id : '';
+    var ok = !!(S.nombre && S.menuOk && (id === 'p-inicio' || id === 'p-menu'));
+    document.body.classList.toggle('con-barra', ok);
+    if ($('tab-ventas')) { $('tab-ventas').classList.toggle('activa', id === 'p-inicio'); $('tab-menu').classList.toggle('activa', id === 'p-menu'); }
   }
   function dinero(n) { return '$' + Number(n || 0).toLocaleString('es-MX'); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
@@ -290,6 +324,7 @@
     catalogo:  function () { return ['rep_catalogo', {}, armarCat]; },
     inicio:    function (n, p) { return ['rep_inicio', { p_nombre:n, p_pin:p }, function (r) { return { hoy:armarHoy(r.hoy), cat:armarCat(r.cat), clientes:(r.cat.clientes || []).map(function (a) { return [a]; }) }; }]; },
     registrar: function (n, p, v) { return ['rep_registrar', { p_nombre:n, p_pin:p, venta:v }, function (r) { return { hoy:armarHoy(r.hoy) }; }]; },
+    menu:      function (n, p) { return ['rep_menu', { p_nombre:n, p_pin:p }, function (r) { return r; }]; },
     deshacer:  function (n, p, id) { return ['rep_deshacer', { p_nombre:n, p_pin:p, p_id:String(id) }, function (r) { return { hoy:armarHoy(r.hoy) }; }]; },
     registrarGarantia: function (n, p, g) {
       return ['rep_garantia', { p_nombre:n, p_pin:p, g:{ venta_id:g.fila ? String(g.fila) : '', modelo:g.modelo, sabor:g.sabor, falla:g.falla, mEnt:g.mEnt, sEnt:g.sEnt } },
@@ -347,6 +382,7 @@
     var g = leer('vps2-rep', null);
     if (g && g.nombre && g.pin) {
       S.nombre = g.nombre; S.pin = g.pin;
+      var mn = leer('vps2-menu', null); S.menuOk = !!(mn && mn.nombre === g.nombre && mn.ok);
       var hoy = leer('vps2-hoy', null);
       // Ya entró antes: abre luego luego, aunque no haya señal.
       S.hoy = hoy && hoy.nombre === g.nombre ? hoy : null;
@@ -386,7 +422,7 @@
     llamar('inicio', [S.nombre, pin], function (r) {
       S.verificando = false; if (btnV) btnV.disabled = false;
       S.pin = pin; guardar('vps2-rep', { nombre:S.nombre, pin:pin });
-      recibir(r); enviarCola();
+      recibir(r); enviarCola(); revisarMenu();
     }, function (e) {
       S.verificando = false; if (btnV) btnV.disabled = false;
       S.pinTmp = ''; pintarPuntos(); $('pin-estado').textContent = ''; ir('p-pin');
@@ -395,7 +431,7 @@
   }
   function salir() {
     if (cola().length && !confirm('Hay ventas que todavía no se guardan. ¿Salir de todos modos?')) return;
-    borrar('vps2-rep'); borrar('vps2-hoy'); S.nombre = S.pin = S.hoy = null; pintarRed(); ir('p-nombre');
+    borrar('vps2-rep'); borrar('vps2-hoy'); borrar('vps2-menu'); S.nombre = S.pin = S.hoy = null; S.menuOk = false; pintarRed(); ir('p-nombre');
   }
 
   // ---- Inicio ----
@@ -412,7 +448,7 @@
       recibir(r);
       if ($('p-cargando').classList.contains('activa')) ir('p-inicio');
       if (avisar) aviso('Actualizado', true);
-      enviarCola();
+      enviarCola(); revisarMenu();
     }, function (e) {
       if (esDeLaApp(e) && /PIN incorrecto/.test(msg(e))) {
         if (misPendientes().length) { aviso('Tu PIN cambió. Pídele el nuevo a Héctor; tus ventas siguen guardadas.', false); return; }
@@ -744,6 +780,41 @@
       b.disabled = false; b.textContent = '🛠 REGISTRAR GARANTÍA';
       aviso(esDeLaApp(e) ? msg(e) : 'Las garantías necesitan internet. Intenta cuando tengas señal.', false);
     });
+  }
+
+  // ---- Menú (8 dic): mismas imágenes que los de Canva. Rayado lo que no traes; lo que no hay en ningún lado no sale. ----
+  var MENU = { clave:'', lista:[] };
+  function revisarMenu() {
+    if (!S.nombre) return;
+    llamar('menu', [S.nombre, S.pin], function (r) {
+      S.menuOk = !!r.maleta;
+      guardar('vps2-menu', { nombre:S.nombre, ok:S.menuOk, est:r.sabores || [] });
+      pintarBarra();
+      if ($('p-menu').classList.contains('activa')) pintarMenu(r.sabores || []);
+    }, function () {});
+  }
+  function cargarMenu(avisar) {
+    var mn = leer('vps2-menu', null);
+    if (mn && mn.nombre === S.nombre && mn.est && mn.est.length) pintarMenu(mn.est);
+    llamar('menu', [S.nombre, S.pin], function (r) {
+      S.menuOk = !!r.maleta;
+      guardar('vps2-menu', { nombre:S.nombre, ok:S.menuOk, est:r.sabores || [] });
+      pintarBarra(); pintarMenu(r.sabores || []);
+      if (avisar) aviso('Menú al día', true);
+    }, function (e) {
+      if (!(mn && mn.est && mn.est.length)) $('menu-fotos').innerHTML = '<div class="cargando">' + (esDeLaApp(e) ? esc(msg(e)) : 'Sin internet. Abre el menú cuando tengas señal.') + '</div>';
+      else if (avisar) aviso(esDeLaApp(e) ? msg(e) : 'Sin internet: es el último menú que se cargó', false);
+    });
+  }
+  function pintarMenu(est) {
+    var clave = S.nombre + '|' + JSON.stringify(est);
+    var poner = function () { MenuVPS.galeria($('menu-fotos'), MENU.lista, { abajo:'calc(64px + env(safe-area-inset-bottom, 0px))', aviso:aviso }); };
+    if (MENU.clave === clave) { if (!$('menu-fotos').querySelector('.mv-rejilla, .mv-vacio')) poner(); return; }
+    MENU.clave = clave;
+    MenuVPS.armar(est).then(function (lista) {
+      if (MENU.clave !== clave) { MenuVPS.soltar(lista); return; }
+      MenuVPS.soltar(MENU.lista); MENU.lista = lista; poner();
+    }, function (e) { MENU.clave = ''; $('menu-fotos').innerHTML = '<div class="cargando">' + esc(msg(e)) + '</div>'; });
   }
 
   window.addEventListener('online', function () { pintarRed(true); enviarCola(); });

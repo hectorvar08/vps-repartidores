@@ -232,6 +232,21 @@
   .maleta-card { text-align:left; background:var(--capa); border-radius:var(--r-chico); padding:12px 14px; box-shadow:var(--sombra); }
   .maleta-card small { display:block; color:var(--suave); font-size:12px; }
   .maleta-card b { font-family:Sora, sans-serif; font-size:20px; }
+  /* Maleta (8 dic): secciones en rojo, botones blancos con borde, filas para escoger */
+  .mal-secs { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 0 16px; }
+  .mal-secs button { min-height:46px; border-radius:12px; background:var(--pitaya-suave); color:var(--pitaya); font-weight:800; font-size:15px; }
+  .mal-secs button.sel { background:var(--pitaya); color:#fff; box-shadow:0 6px 16px rgba(217,58,118,.25); }
+  .mal-btns button { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:52px; border-radius:14px; background:#fff; border:1.5px solid #CDD0DC; color:var(--texto); font-weight:800; font-size:16px; }
+  .mal-btns button + button { margin-top:8px; }
+  .mal-btns button:active { transform:scale(.98); }
+  .mal-btns button:disabled { opacity:.5; }
+  .mal-cuenta { background:var(--pitaya); color:#fff; border-radius:10px; font-size:13px; padding:1px 8px; }
+  .mal-fila { display:flex; align-items:center; gap:12px; width:100%; text-align:left; padding:12px 0; border-top:1px solid var(--linea); font-size:16px; }
+  .mal-fila:first-of-type { border-top:none; }
+  .mal-fila i { width:26px; height:26px; flex:none; border-radius:50%; border:2px solid #CDD0DC; display:grid; place-items:center; font-style:normal; font-weight:800; font-size:14px; color:#fff; }
+  .mal-fila.sel i { background:var(--pitaya); border-color:var(--pitaya); }
+  .mal-fila.sel { font-weight:700; }
+  .mal-ir { position:sticky; bottom:calc(var(--nav) + var(--abajo) + 12px); margin-top:16px; box-shadow:0 6px 16px rgba(217,58,118,.25); }
   .tag-mal { display:inline-block; font-size:12px; font-weight:700; padding:2px 8px; border-radius:8px; background:var(--capa2); color:var(--suave); }
   .volver { display:inline-flex; align-items:center; gap:6px; color:var(--suave); font-weight:700; min-height:44px; }
   .volver svg { width:18px; height:18px; stroke:currentColor; }
@@ -291,12 +306,14 @@
   .login form { width:100%; max-width:360px; display:flex; flex-direction:column; gap:10px; margin-top:8px; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="api.js?v=3"></script>
+<script src="api.js?v=4"></script>
+<script src="../menu/menu.js?v=1"></script>
+<script>MenuVPS.base = '../menu/';</script>
 
 <script>
 // ===================== Estado =====================
 var D = null;                          // todo lo que viene de la hoja
-var V = { tab:'hoy', diaSel:null, sub:null, filtroStock:'', conteo:false, maleta:null, conteoMal:false };
+var V = { tab:'hoy', diaSel:null, sub:null, filtroStock:'', conteo:false, maleta:null, malSec:'tiene', malModo:null, malSel:{} };
 var COLORES = { 'Héctor':'#5B63E6', 'André':'#E8871E', 'Néstor':'#0F9A82', 'Isabela':'#D93A76', 'Alexis':'#D7383F' };
 var ICON = {
   hoy:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -406,7 +423,7 @@ $('tabs').innerHTML = TABS.map(function (t) {
   return '<button id="tab-' + t[0] + '" onclick="irTab(\'' + t[0] + '\')">' + svg(t[0]) + t[1] + '</button>';
 }).join('');
 function irTab(t, sub) {
-  V.tab = t; V.sub = sub || null; V.conteo = false; V.maleta = null; V.conteoMal = false;
+  V.tab = t; V.sub = sub || null; V.conteo = false; V.maleta = null; V.malModo = null; V.malSel = {};
   pintar(); window.scrollTo(0, 0);
 }
 function pintar() {
@@ -1165,7 +1182,7 @@ function maletasHtml() {
       '<small>' + (!m.tiene ? 'Sin surtir todavía' : v ? 'Vendió ' + v + ' desde que la surtiste' : m.ultimoSurtido ? 'Surtida ' + haceDias(m.ultimoSurtido) : '') + '</small></button>';
   }).join('') + '</div>';
 }
-function abrirMaleta(i) { V.maleta = D.maletas[i].nombre; V.conteoMal = false; pintar(); window.scrollTo(0, 0); }
+function abrirMaleta(i) { V.maleta = D.maletas[i].nombre; V.malSec = 'tiene'; V.malModo = null; V.malSel = {}; pintar(); window.scrollTo(0, 0); }
 function listaPorModelo(items, fnDer) {
   var g = {}, ord = [];
   items.forEach(function (x) { if (!g[x.modelo]) { g[x.modelo] = []; ord.push(x.modelo); } g[x.modelo].push(x); });
@@ -1178,55 +1195,102 @@ function listaPorModelo(items, fnDer) {
 function pintarMaleta() {
   var m = maletaDe(V.maleta);
   if (!m) { V.maleta = null; pintarStock(); return; }
-  var vend = m.vendio.reduce(function (a, x) { return a + x.piezas; }, 0), casa = m.deCasa.reduce(function (a, x) { return a + x.piezas; }, 0);
-  var h = '<button class="volver" onclick="V.maleta=null;V.conteoMal=false;pintar();window.scrollTo(0,0)">' + svg('atras') + 'Stock</button>';
-  h += cabeza('Maleta de ' + esc(m.nombre), entero(m.piezas) + (m.piezas === 1 ? ' pieza' : ' piezas') + (m.ultimoSurtido ? ' · surtida ' + haceDias(m.ultimoSurtido) : ''));
-  if (!V.conteoMal) {
-    h += '<button class="btn" onclick="abrirSurtir(\'Surtir\')">Surtir maleta</button>';
-    if (vend) h += '<button class="btn sec" onclick="abrirSurtir(\'Surtir\',true)">Reponer lo que vendió (' + vend + ')</button>';
-    if (m.piezas) h += '<div class="dos" style="margin-top:10px"><button class="btn sec" onclick="abrirSurtir(\'Regresar\')">Regresar a casa</button><button class="btn sec" onclick="V.conteoMal=true;pintar()">Contar maleta</button></div>';
-    if (m.tiene) {
-      h += '<h2>Vendió de su maleta' + (m.ultimoSurtido ? ' desde el último surtido' : '') + '</h2>';
-      h += vend ? listaPorModelo(m.vendio, function (x) { return '<span class="num" style="font-size:18px">' + x.piezas + '</span>'; }) : '<div class="caja vacio">Nada todavía.</div>';
-      if (casa) h += '<div class="tenue" style="margin:14px 2px 0">También vendió ' + casa + (casa === 1 ? ' pieza' : ' piezas') + ' que no traía en su maleta (salieron de tu casa):</div>' +
-        listaPorModelo(m.deCasa, function (x) { return '<span class="num" style="font-size:18px">' + x.piezas + '</span>'; });
-    }
-  } else {
-    h += '<div class="caja"><b>Cuenta lo que trae</b><div class="suave" style="font-size:14px;margin-top:4px">Escribe cuántas trae de cada sabor. Si no cuadra, se ajusta (lo que falte se descuenta del total).</div></div>';
+  var h = '';
+  if (V.malModo) {
+    h += '<button class="volver" onclick="V.malModo=null;V.malSel={};pintar();window.scrollTo(0,0)">' + svg('atras') + 'Lo que tiene</button>';
+    h += V.malModo === 'reponer' ? htmlReponer(m) : htmlRegresar(m);
+    $('v-stock').innerHTML = h; return;
   }
+  h += '<button class="volver" onclick="V.maleta=null;pintar();window.scrollTo(0,0)">' + svg('atras') + 'Stock</button>';
+  h += cabeza('Maleta de ' + esc(m.nombre), entero(m.piezas) + (m.piezas === 1 ? ' pieza' : ' piezas') + (m.ultimoSurtido ? ' · surtida ' + haceDias(m.ultimoSurtido) : ''));
+  h += '<div class="mal-secs"><button class="' + (V.malSec !== 'menu' ? 'sel' : '') + '" onclick="V.malSec=\'tiene\';pintar()">Lo que tiene</button>' +
+       '<button class="' + (V.malSec === 'menu' ? 'sel' : '') + '" onclick="V.malSec=\'menu\';pintar()">Menú</button></div>';
+  if (V.malSec === 'menu') {
+    h += '<div id="mal-menu"><div class="caja vacio">Armando su menú…</div></div>';
+    $('v-stock').innerHTML = h; pintarMenuMaleta(m); return;
+  }
+  var nRep = reponibles(m).reduce(function (a, x) { return a + x.n; }, 0);
+  h += '<div class="mal-btns"><button onclick="abrirSurtir(\'Surtir\')">Surtir maleta</button>' +
+       '<button onclick="V.malModo=\'reponer\';V.malSel={};pintar();window.scrollTo(0,0)">Reponer maleta' + (nRep ? ' <span class="mal-cuenta">' + nRep + '</span>' : '') + '</button>' +
+       '<button onclick="V.malModo=\'regresar\';V.malSel={};pintar();window.scrollTo(0,0)"' + (m.piezas ? '' : ' disabled') + '>Regresar a casa</button></div>';
   h += '<h2>Lo que trae</h2>';
-  var trae = m.trae.filter(function (x) { return x.piezas > 0 || V.conteoMal; });
+  var trae = m.trae.filter(function (x) { return x.piezas > 0; });
   if (!trae.length) h += '<div class="caja vacio">' + (m.tiene ? 'Su maleta está vacía.' : 'Todavía no le surtes nada. Toca "Surtir maleta".') + '</div>';
-  else h += '<div id="lista-maleta">' + listaPorModelo(trae, function (x) {
-    if (!V.conteoMal) return '<span class="num ' + (x.piezas <= 0 ? 'bajo' : '') + '" style="font-size:18px">' + x.piezas + '</span>';
-    return '<input class="entrada num" style="width:80px;text-align:center" inputmode="numeric" data-modelo="' + esc(x.modelo) + '" data-sabor="' + esc(x.sabor) + '" data-antes="' + x.piezas + '" value="' + x.piezas + '">';
-  }) + '</div>';
-  if (V.conteoMal) {
-    h += '<button class="btn" id="b-conteo-mal" style="position:sticky;bottom:calc(var(--nav) + var(--abajo) + 12px);margin-top:14px" onclick="guardarConteoMaleta()">Guardar conteo</button>' +
-         '<button class="btn sec" onclick="V.conteoMal=false;pintar()">Cancelar</button>';
-  } else if (m.historial.length) {
+  else h += listaPorModelo(trae, function (x) { return '<span class="num" style="font-size:18px">' + x.piezas + '</span>'; });
+  if (m.historial.length) {
     var NOM = { Surtir:'Surtiste', Regresar:'Regresó a casa', Ajuste:'Ajuste por conteo', Garantia:'Garantía' };
-    h += '<details class="modelo-stock" style="margin-top:16px"><summary><div style="flex:1"><b>Movimientos de la maleta</b><div class="tenue">Surtidos, regresos y ajustes</div></div>' + svg('flecha', 'class="flecha"') + '</summary><div class="sabores">' +
+    h += '<details class="modelo-stock" style="margin-top:16px"><summary><div style="flex:1"><b>Movimientos de la maleta</b><div class="tenue">Surtidos, repuestos y regresos</div></div>' + svg('flecha', 'class="flecha"') + '</summary><div class="sabores">' +
       m.historial.map(function (x) {
-        return '<div class="renglon"><div class="crece">' + esc(x.modelo) + ' · ' + esc(x.sabor) + '<div class="tenue">' + esc(NOM[x.tipo] || x.tipo) + ' · ' + esc(x.dia) + '</div></div>' +
+        return '<div class="renglon"><div class="crece">' + esc(x.modelo) + ' · ' + esc(x.sabor) + '<div class="tenue">' + esc(x.notas === 'Reponer' && x.tipo === 'Surtir' ? 'Repusiste' : (NOM[x.tipo] || x.tipo)) + ' · ' + esc(x.dia) + '</div></div>' +
           '<span class="num" style="font-size:17px">' + (x.piezas > 0 ? '+' : '') + x.piezas + '</span>' +
           '<button class="tenue" style="padding:6px 0 6px 10px" aria-label="Borrar" onclick="borrarMovMaleta(' + x.fila + ')">✕</button></div>';
       }).join('') + '</div></details>';
   }
   $('v-stock').innerHTML = h;
 }
+// Reponer: lo que vendió de su maleta (desde que le diste ese sabor) y que todavía tienes en tu casa.
+function reponibles(m) {
+  return (m.pend || []).map(function (x) { var c = smCasa(x.modelo, x.sabor); return { modelo:x.modelo, sabor:x.sabor, vendio:x.piezas, casa:c, n:Math.min(x.piezas, Math.max(c, 0)) }; })
+    .filter(function (x) { return x.n > 0; });
+}
+function malFila(i, x, der) {
+  var on = !!V.malSel[i];
+  return '<button class="mal-fila' + (on ? ' sel' : '') + '" onclick="V.malSel[' + i + ']=!V.malSel[' + i + '];pintar()"><i>' + (on ? '✓' : '') + '</i><div class="crece">' + esc(x.sabor) + '</div>' + der + '</button>';
+}
+function malGrupos(items, fnFila) {
+  var g = {}, ord = [];
+  items.forEach(function (x, i) { if (!g[x.modelo]) { g[x.modelo] = []; ord.push(x.modelo); } g[x.modelo].push(fnFila(i, x)); });
+  return ord.map(function (mo) { return '<div class="caja" style="margin-top:8px;padding:8px 16px"><div class="tenue" style="font-weight:800;margin:6px 0 2px">' + esc(mo) + '</div>' + g[mo].join('') + '</div>'; }).join('');
+}
+function htmlReponer(m) {
+  var it = reponibles(m), sin = (m.pend || []).filter(function (x) { return smCasa(x.modelo, x.sabor) <= 0; });
+  var h = cabeza('Reponer maleta', esc(m.nombre) + ' · lo que vendió y tú todavía tienes');
+  if (!it.length) h += '<div class="caja vacio">No hay nada que reponerle: no ha vendido nada de su maleta' + (sin.length ? ' que tengas en tu casa' : '') + '.</div>';
+  else {
+    var n = 0; it.forEach(function (x, i) { if (V.malSel[i]) n += x.n; });
+    h += '<div class="tenue" style="margin:0 2px 4px">Toca los que le vas a reponer. Los que no toques se quedan en tu casa.</div>';
+    h += malGrupos(it, function (i, x) { return malFila(i, x, '<span class="tenue">' + (x.n > 1 ? x.n + ' pz' : '') + '</span>'); });
+    h += '<button class="btn mal-ir" id="mal-ir" onclick="hacerMalModo()"' + (n ? '' : ' disabled') + '>Reponer' + (n ? ' (' + n + ')' : '') + '</button>';
+  }
+  if (sin.length) h += '<div class="tenue" style="margin:16px 2px 0">También vendió, pero ya no te queda en casa: ' + sin.map(function (x) { return esc(x.modelo + ' ' + x.sabor); }).join(', ') + '.</div>';
+  return h;
+}
+function htmlRegresar(m) {
+  var it = m.trae.filter(function (x) { return x.piezas > 0; });
+  var h = cabeza('Regresar a casa', esc(m.nombre) + ' · lo que trae');
+  if (!it.length) return h + '<div class="caja vacio">Su maleta está vacía.</div>';
+  var n = 0; it.forEach(function (x, i) { if (V.malSel[i]) n += x.piezas; });
+  h += '<div class="tenue" style="margin:0 2px 4px">Toca los sabores que te regresa. Pasan de su maleta a tu casa.</div>';
+  h += malGrupos(it, function (i, x) { return malFila(i, x, '<span class="tenue">' + (x.piezas > 1 ? x.piezas + ' pz' : '') + '</span>'); });
+  h += '<button class="btn mal-ir" id="mal-ir" onclick="hacerMalModo()"' + (n ? '' : ' disabled') + '>Regresar a casa' + (n ? ' (' + n + ')' : '') + '</button>';
+  return h;
+}
+function hacerMalModo() {
+  var m = maletaDe(V.maleta), rep = V.malModo === 'reponer';
+  var lista = rep ? reponibles(m) : m.trae.filter(function (x) { return x.piezas > 0; });
+  var items = lista.filter(function (x, i) { return V.malSel[i]; }).map(function (x) { return { modelo:x.modelo, sabor:x.sabor, piezas:rep ? x.n : x.piezas }; });
+  if (!items.length) return;
+  var pz = items.reduce(function (a, x) { return a + x.piezas; }, 0), b = $('mal-ir'); b.disabled = true; b.textContent = 'Guardando…';
+  servidor('maletaMover', [V.maleta, rep ? 'Surtir' : 'Regresar', items, rep ? 'Reponer' : ''], function () {
+    V.malModo = null; V.malSel = {}; pintar(); window.scrollTo(0, 0);
+    toast(rep ? 'Le repusiste ' + pz + (pz === 1 ? ' pieza' : ' piezas') : 'Regresó ' + pz + (pz === 1 ? ' pieza' : ' piezas') + ' a tu casa');
+  }, function (e) { b.disabled = false; b.textContent = rep ? 'Reponer' : 'Regresar a casa'; toast(msg(e), false); });
+}
+// Menú del repartidor: todo lo que hay (en casa o en maletas); rayado lo que él no trae.
+var MENU_MAL = { clave:'', lista:[] };
+function pintarMenuMaleta(m) {
+  var est = [];
+  D.stock.modelos.forEach(function (mo) { mo.sabores.forEach(function (s) { if (s.piezas > 0) est.push({ m:mo.nombre, s:s.sabor, r:smTrae(mo.nombre, s.sabor) <= 0 }); }); });
+  var clave = m.nombre + '|' + JSON.stringify(est);
+  var poner = function () { var c = $('mal-menu'); if (c) MenuVPS.galeria(c, MENU_MAL.lista, { abajo:'calc(var(--nav) + var(--abajo))', aviso:function (t, ok) { toast(t, ok); } }); };
+  if (MENU_MAL.clave === clave) { poner(); return; }
+  MenuVPS.armar(est).then(function (lista) {
+    MenuVPS.soltar(MENU_MAL.lista); MENU_MAL = { clave:clave, lista:lista }; poner();
+  }, function (e) { var c = $('mal-menu'); if (c) c.innerHTML = '<div class="caja vacio">' + esc(msg(e)) + '</div>'; });
+}
 function borrarMovMaleta(fila) {
   if (!confirm('¿Borrar este movimiento de la maleta? Las piezas regresan a como estaban antes.')) return;
   servidor('maletaBorrarMov', [fila], function () { toast('Movimiento borrado'); });
-}
-function guardarConteoMaleta() {
-  var cambios = [];
-  document.querySelectorAll('#lista-maleta input[data-modelo]').forEach(function (e) {
-    if (e.value !== e.dataset.antes) cambios.push({ modelo:e.dataset.modelo, sabor:e.dataset.sabor, conteo:e.value });
-  });
-  if (!cambios.length) { toast('No cambiaste ningún número', false); return; }
-  var b = $('b-conteo-mal'); b.disabled = true; b.textContent = 'Guardando…';
-  servidor('maletaConteo', [V.maleta, cambios], function () { V.conteoMal = false; pintar(); toast('Conteo de la maleta guardado'); }, function () { b.disabled = false; b.textContent = 'Guardar conteo'; });
 }
 // Surtir / regresar: escoges modelo, salen sus sabores con −/+ (como el resurtido).
 var SM = {};
@@ -1909,9 +1973,9 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
     if (guardado) recibir(guardado);
     refrescar(false);
   });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && D && !V.conteo && !V.conteoMal && Date.now() - new Date(D.hora).getTime() > 60000) refrescar(false); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && D && !V.conteo && !V.malModo && !(V.maleta && V.malSec === 'menu') && Date.now() - new Date(D.hora).getTime() > 60000) refrescar(false); });
   // Cada minuto, mientras está abierta y sin un formulario ni un conteo abierto (si no, borraría lo que va escribiendo), trae lo nuevo (ventas de los repartidores).
-  setInterval(function () { if (!document.hidden && !PEND && !V.conteo && !V.conteoMal && !$('hoja').classList.contains('abierta')) refrescar(false); }, 60000);
+  setInterval(function () { if (!document.hidden && !PEND && !V.conteo && !V.malModo && !(V.maleta && V.malSec === 'menu') && !$('hoja').classList.contains('abierta')) refrescar(false); }, 60000);
 })();
 </script>
 </body>

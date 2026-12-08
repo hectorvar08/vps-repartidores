@@ -355,9 +355,14 @@ var API = (function () {
       var desde = ult || (mm.length ? mm[0].hora : null);
       var vendio = desde ? porSabor(vm.filter(function (v) { return v.hora > desde; }).map(function (v) { return { modelo: v.modelo, sabor: v.sabor, n: 1 }; })) : [];
       var deCasa = desde ? porSabor(R.ventas.filter(function (v) { return !v.maleta && mismo(v.quien, n) && v.hora > desde; }).map(function (v) { return { modelo: v.modelo, sabor: v.sabor, n: 1 }; })) : [];
+      // Pendiente de reponer (8 dic): lo que vendió de su maleta después del último surtido de ESE sabor.
+      var ultSab = {};
+      mm.forEach(function (m) { if (m.tipo === 'Surtir' && m.piezas > 0) { var k = txt(m.modelo).toLowerCase() + '|' + txt(m.sabor).toLowerCase(); if (!ultSab[k] || m.hora > ultSab[k]) ultSab[k] = m.hora; } });
+      var pend = porSabor(vm.filter(function (v) { var k = txt(v.modelo).toLowerCase() + '|' + txt(v.sabor).toLowerCase(); return !ultSab[k] || v.hora > ultSab[k]; })
+                   .map(function (v) { return { modelo: v.modelo, sabor: v.sabor, n: 1 }; }));
       var hist = mm.slice(-40).reverse().map(function (m) { return { fila: m.id, hora: m.hora, dia: m.dia ? etiqueta(m.dia) : '', tipo: m.tipo, modelo: m.modelo, sabor: m.sabor, piezas: m.piezas, notas: m.notas || '' }; });
       return { nombre: n, piezas: trae.reduce(function (a, x) { return a + Math.max(0, x.piezas); }, 0), trae: trae, ultimoSurtido: ult,
-               vendio: vendio, deCasa: deCasa, historial: hist, tiene: mm.length > 0 };
+               vendio: vendio, deCasa: deCasa, pend: pend, historial: hist, tiene: mm.length > 0 };
     });
   }
 
