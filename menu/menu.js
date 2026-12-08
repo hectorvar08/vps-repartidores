@@ -1,6 +1,8 @@
 // Menús de las maletas (8 dic 2026). Se ven igual que los de Canva:
 // base.jpg = fondo, foto, título, precio e intensidad; cada sabor es su renglón tal cual salió de Canva;
 // la barra negra (gruesa, puntas redondas) raya lo que ese repartidor no trae.
+// Los emojis (8 dic) no vienen en la imagen: los dibuja el cel con su propia letra de emojis
+// (en iPhone salen iguales que en WhatsApp), del mismo alto y en el mismo lugar que en Canva.
 // Lo usan VPS Admin (panel/) y la app de repartidores. MenuVPS.base = carpeta de menu/ vista desde la página.
 (function () {
   var MAN = null, IMGS = {};
@@ -23,6 +25,32 @@
     ctx.arc(x0 + r, y + r, r, Math.PI / 2, Math.PI * 1.5);
     ctx.closePath(); ctx.fill();
   }
+  // Emojis: se dibujan una vez en grande para medir dónde cae la tinta, y luego se pegan
+  // escalados al alto que tenían en Canva (f.eh), empezando en f.ex y centrados en f.ec.
+  var EMO = {}, FUENTE_EMOJI = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+  function emoji(e) {
+    if (EMO[e]) return EMO[e];
+    var S = 96, c = document.createElement('canvas'), ctx = c.getContext('2d');
+    ctx.font = S + 'px ' + FUENTE_EMOJI;
+    var w = Math.ceil(ctx.measureText(e).width) + S, h = 2 * S;
+    c.width = w; c.height = h;
+    ctx = c.getContext('2d'); ctx.font = S + 'px ' + FUENTE_EMOJI; ctx.textBaseline = 'alphabetic';
+    ctx.fillText(e, S / 2, 1.4 * S);
+    var d = ctx.getImageData(0, 0, w, h).data, x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      if (d[(y * w + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    EMO[e] = x1 < 0 ? null : { c: c, x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+    return EMO[e];
+  }
+  // Pone el emoji del renglón y regresa dónde termina la barra (a la mitad del último emoji).
+  function ponerEmoji(ctx, f, x, y) {
+    var t = f.e && emoji(f.e);
+    if (!t) return f.bx1;
+    var k = f.eh / t.h, dw = t.w * k;
+    ctx.drawImage(t.c, t.x, t.y, t.w, t.h, x + f.ex, y + f.ec - f.eh / 2, dw, f.eh);
+    return f.ex + dw - f.eh / 2;
+  }
   function aBlob(c, tipo, q) { return new Promise(function (ok, no) { c.toBlob(function (b) { b ? ok(b) : no(new Error('No se pudo armar la imagen')); }, tipo, q); }); }
   function nombreArchivo(modelo) { return 'Menu ' + String(modelo).replace(/[^\w ]+/g, '').trim() + '.jpg'; }
 
@@ -43,7 +71,8 @@
         return Promise.all(man.models.map(function (m) {
           var vis = m.sabores.filter(function (f) { return (low(m.modelo) + '|' + low(f.sabor)) in raya; });
           if (!vis.length) return null;
-          var srcs = [B + m.dir + '/base.jpg', B + m.dir + '/sabores.png'].concat(vis.map(function (f) { return B + m.dir + '/' + f.img; }));
+          var q = man.v ? '?v=' + man.v : '';
+          var srcs = [B + m.dir + '/base.jpg' + q, B + m.dir + '/sabores.png' + q].concat(vis.map(function (f) { return B + m.dir + '/' + f.img + q; }));
           return Promise.all(srcs.map(img)).then(function (ims) {
             var c = document.createElement('canvas'); c.width = man.w; c.height = man.h;
             var ctx = c.getContext('2d');
@@ -54,10 +83,12 @@
             var top = (centro2 + g - (n - 1) * L - m.c) / 2;
             ctx.drawImage(ims[1], Math.round(m.sab.left + m.sabox), Math.round(top - g + m.saboy));
             ctx.fillStyle = '#000';
+            ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
             vis.forEach(function (f, k) {
               var x = m.list.left, y = top + k * L;
               ctx.drawImage(ims[k + 2], Math.round(x + m.imgox), Math.round(y + m.imgoy));
-              if (raya[low(m.modelo) + '|' + low(f.sabor)]) pastilla(ctx, x + f.bx0, y + f.by, x + f.bx1, 22);
+              var bx1 = ponerEmoji(ctx, f, x, y);
+              if (raya[low(m.modelo) + '|' + low(f.sabor)]) pastilla(ctx, x + f.bx0, y + f.by, x + bx1, 22);
             });
             return aBlob(c, 'image/jpeg', 0.92).then(function (b) {
               c.width = c.height = 0;   // suelta la memoria del lienzo
