@@ -21,17 +21,18 @@
     --ambar:#B27A06; --ambar-suave:rgba(214,152,20,.14); --rojo:#D7383F; --rojo-suave:rgba(215,56,63,.10);
     --sombra:0 1px 2px rgba(30,33,50,.05), 0 4px 14px rgba(30,33,50,.05);
     --r-chico:10px; --r:16px; --r-grande:24px;
-    --nav:68px; --abajo:env(safe-area-inset-bottom, 0px);
+    --nav:74px; --abajo:env(safe-area-inset-bottom, 0px);
   }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { margin:0; background:var(--noche); color:var(--texto); font-family:Manrope, system-ui, sans-serif; font-size:16px; line-height:1.45; }
+  html, body { overflow-x:hidden; }
   body { min-height:100vh; }
   button, input, select, textarea { font:inherit; color:inherit; }
   button { cursor:pointer; border:none; background:none; padding:0; }
   :focus-visible { outline:2px solid var(--pitaya); outline-offset:2px; }
   .num { font-family:Sora, Manrope, sans-serif; font-variant-numeric:tabular-nums; letter-spacing:-.01em; }
 
-  main { max-width:560px; margin:0 auto; padding:16px 16px calc(var(--nav) + var(--abajo) + 90px); }
+  main { position:relative; max-width:560px; margin:0 auto; padding:16px 16px calc(var(--nav) + var(--abajo) + 90px); }
   .vista { display:none; }
   .vista.activa { display:block; }
   .cabeza { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin:8px 0 18px; }
@@ -142,12 +143,23 @@
   .flotante { position:fixed; right:max(16px, calc(50% - 264px)); bottom:calc(var(--nav) + var(--abajo) + 16px); height:56px; padding:0 22px; border-radius:28px; background:var(--pitaya); color:#fff; font-weight:800; display:flex; align-items:center; gap:8px; box-shadow:0 8px 24px rgba(217,58,118,.30); z-index:5; }
   .flotante svg { width:20px; height:20px; stroke:#fff; }
 
-  /* Navegación */
-  nav { position:fixed; left:0; right:0; bottom:0; background:rgba(255,255,255,.92); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); border-top:1px solid var(--linea); padding-bottom:var(--abajo); z-index:6; }
-  nav .tabs { max-width:560px; margin:0 auto; display:grid; grid-template-columns:repeat(5,1fr); height:var(--nav); }
-  nav button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; color:var(--tenue); font-size:11px; font-weight:700; }
-  nav svg { width:24px; height:24px; stroke:currentColor; }
+  /* Navegación estilo Instagram: barra flotante de vidrio con burbuja que se desliza (9 dic) */
+  nav { position:fixed; left:0; right:0; bottom:max(10px, calc(var(--abajo) - 8px)); z-index:6; pointer-events:none; }
+  nav .tabs { pointer-events:auto; position:relative; width:min(calc(100% - 36px), 430px); margin:0 auto; height:62px; padding:0 5px; border-radius:31px; display:grid; grid-template-columns:repeat(5,1fr);
+    background:rgba(255,255,255,.68); backdrop-filter:blur(22px) saturate(180%); -webkit-backdrop-filter:blur(22px) saturate(180%);
+    border:1px solid rgba(255,255,255,.75); box-shadow:0 10px 30px rgba(30,33,50,.14), 0 1px 3px rgba(30,33,50,.08), inset 0 1px 0 rgba(255,255,255,.9);
+    touch-action:none; -webkit-user-select:none; user-select:none; --i:0; }
+  nav .burbuja { position:absolute; top:5px; bottom:5px; left:5px; width:calc((100% - 10px) / 5); transform:translateX(calc(var(--i) * 100%)); transition:transform .5s cubic-bezier(.3,1.35,.45,1); pointer-events:none; }
+  nav .burbuja i { position:absolute; inset:0 3px; border-radius:26px; background:var(--pitaya-suave); box-shadow:inset 0 0 0 1px rgba(217,58,118,.08); transition:transform .25s cubic-bezier(.3,1.4,.5,1), background .2s; }
+  nav .tabs.arrastra .burbuja { transition:none; }
+  nav .tabs.presionado .burbuja i { transform:scale(1.14, 1.1); background:rgba(217,58,118,.16); box-shadow:inset 0 0 0 1px rgba(255,255,255,.7), 0 6px 18px rgba(217,58,118,.18); }
+  nav .burbuja i.estira { animation:estira .5s cubic-bezier(.3,1.2,.5,1); }
+  @keyframes estira { 0% { transform:scale(1,1); } 35% { transform:scale(1.32,.86); } 70% { transform:scale(.96,1.04); } 100% { transform:scale(1,1); } }
+  nav button { position:relative; z-index:1; display:flex; align-items:center; justify-content:center; color:var(--tenue); }
+  nav svg { width:26px; height:26px; stroke:currentColor; transition:transform .3s cubic-bezier(.3,1.5,.5,1); }
   nav button.activa { color:var(--pitaya); }
+  nav button.activa svg { stroke-width:2.4; transform:scale(1.06); }
+  nav button:active svg { transform:scale(.88); }
 
   /* Hoja (bottom sheet) */
   .fondo { position:fixed; inset:0; background:rgba(30,33,50,.32); opacity:0; pointer-events:none; transition:opacity .2s; z-index:10; }
@@ -281,7 +293,7 @@
 </button>
 
 <nav>
-  <div class="tabs" id="tabs"></div>
+  <div class="tabs" id="tabs"><div class="burbuja"><i></i></div></div>
 </nav>
 
 <div class="fondo" id="fondo" onclick="cerrarHoja()"></div>
@@ -419,16 +431,132 @@ function cabeza(titulo, sub) {
 
 // ===================== Navegación =====================
 var TABS = [['hoy','Hoy'],['ventas','Ventas'],['dias','Días'],['stock','Stock'],['mas','Más']];
-$('tabs').innerHTML = TABS.map(function (t) {
-  return '<button id="tab-' + t[0] + '" onclick="irTab(\'' + t[0] + '\')">' + svg(t[0]) + t[1] + '</button>';
-}).join('');
+$('tabs').insertAdjacentHTML('beforeend', TABS.map(function (t) {
+  return '<button id="tab-' + t[0] + '" aria-label="' + t[1] + '" onclick="tocarTab(\'' + t[0] + '\')">' + svg(t[0]) + '</button>';
+}).join(''));
+V.scrolls = {};
+function idxTab(t) { for (var i = 0; i < TABS.length; i++) if (TABS[i][0] === t) return i; return 0; }
 function irTab(t, sub) {
+  V.scrolls[V.tab] = window.scrollY;
   V.tab = t; V.sub = sub || null; V.conteo = false; V.maleta = null; V.malModo = null; V.malSel = {};
   pintar(); window.scrollTo(0, 0);
 }
+// Tocar una pestaña de abajo: si ya estás en ella sube hasta arriba; si no, regresa a donde ibas (como Instagram).
+function tocarTab(t) {
+  if (t === V.tab) { irTab(t); return; }
+  var y = V.scrolls[t] || 0; irTab(t); window.scrollTo(0, y);
+}
+// Burbuja de la barra: se desliza hasta la pestaña y se estira un poquito al moverse.
+var BUR_I = 0;
+function moverBurbuja(i, sinEstirar) {
+  $('tabs').style.setProperty('--i', i);
+  if (!sinEstirar && i !== BUR_I) { var b = document.querySelector('nav .burbuja i'); b.classList.remove('estira'); void b.offsetWidth; b.classList.add('estira'); }
+  BUR_I = i;
+}
+// Arrastrar el dedo sobre la barra: la burbuja te sigue y al soltar entra a esa sección.
+(function () {
+  var bar = $('tabs'), x0 = 0, arrastrando = false;
+  function pos(x) { var r = bar.getBoundingClientRect(), w = (r.width - 10) / TABS.length; return Math.max(0, Math.min(TABS.length - 1, (x - r.left - 5) / w - .5)); }
+  bar.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; arrastrando = false; bar.classList.add('presionado'); }, { passive:true });
+  bar.addEventListener('touchmove', function (e) {
+    var x = e.touches[0].clientX;
+    if (!arrastrando && Math.abs(x - x0) > 8) { arrastrando = true; bar.classList.add('arrastra'); }
+    if (arrastrando) { e.preventDefault(); bar.style.setProperty('--i', pos(x)); }
+  }, { passive:false });
+  function soltar(e) {
+    bar.classList.remove('presionado'); bar.classList.remove('arrastra');
+    if (!arrastrando) return;
+    e.preventDefault(); arrastrando = false;
+    var x = e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : x0, i = Math.round(pos(x));
+    BUR_I = -1; tocarTab(TABS[i][0]); moverBurbuja(i, true);
+  }
+  bar.addEventListener('touchend', soltar, { passive:false });
+  bar.addEventListener('touchcancel', soltar, { passive:false });
+})();
+// Deslizar el dedo hacia los lados en la pantalla para cambiar de sección (como Instagram / inicio del iPhone).
+(function () {
+  var S = null, OCUP = false;
+  function bloqueado(el) {
+    if (!D || OCUP || V.conteo || V.malModo || $('hoja').classList.contains('abierta')) return true;
+    for (; el && el !== document.body; el = el.parentElement) {
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.closest && el.closest('nav')) return true;
+      if (el.scrollWidth > el.clientWidth + 2) { var ox = getComputedStyle(el).overflowX; if (ox === 'auto' || ox === 'scroll') return true; }
+    }
+    return false;
+  }
+  function vista(i) { return i >= 0 && i < TABS.length ? $('v-' + TABS[i][0]) : null; }
+  function preparar() {
+    var i = idxTab(V.tab), cur = vista(i), W = window.innerWidth, sy = window.scrollY;
+    S.i = i; S.W = W; S.cur = cur; S.vec = {};
+    [i - 1, i + 1].forEach(function (j) {
+      var v = vista(j); if (!v) return;
+      var t = TABS[j][0], guardaSub = V.sub, guardaTab = V.tab, guardaMal = V.maleta, ny = V.scrolls[t] || 0;
+      v.style.cssText = 'display:block;position:absolute;left:16px;right:16px;top:' + (cur.offsetTop + sy - ny) + 'px;will-change:transform;';
+      V.tab = t; V.sub = null; V.maleta = null;
+      try { ({ hoy:pintarHoy, ventas:pintarVentas, dias:pintarDias, stock:pintarStock, mas:pintarMas })[t](); } catch (er) {}
+      V.tab = guardaTab; V.sub = guardaSub; V.maleta = guardaMal;
+      if (window.scrollY !== sy) window.scrollTo(0, sy);
+      S.vec[j] = { v:v, y:ny };
+    });
+    cur.style.willChange = 'transform';
+  }
+  function colocar(dx, anim) {
+    var tr = anim ? 'transform .32s cubic-bezier(.2,.8,.2,1)' : 'none';
+    S.cur.style.transition = tr; S.cur.style.transform = 'translateX(' + dx + 'px)';
+    Object.keys(S.vec).forEach(function (j) {
+      var v = S.vec[j].v, off = (j - S.i) * S.W;
+      v.style.transition = tr; v.style.transform = 'translateX(' + (dx + off) + 'px)';
+    });
+  }
+  function limpiar(s) {
+    s.cur.style.cssText = '';
+    Object.keys(s.vec).forEach(function (j) { s.vec[j].v.style.cssText = ''; });
+  }
+  document.addEventListener('touchstart', function (e) {
+    if (OCUP) return;
+    S = null;
+    if (e.touches.length !== 1 || bloqueado(e.target)) return;
+    S = { x0:e.touches[0].clientX, y0:e.touches[0].clientY, t0:Date.now(), modo:null, dx:0 };
+  }, { passive:true });
+  document.addEventListener('touchmove', function (e) {
+    if (!S || S.modo === 'v' || S.modo === 'fin') return;
+    var dx = e.touches[0].clientX - S.x0, dy = e.touches[0].clientY - S.y0;
+    if (!S.modo) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      if (Math.abs(dx) > Math.abs(dy) * 1.2) { S.modo = 'h'; S.x0 += dx > 0 ? 10 : -10; dx = e.touches[0].clientX - S.x0; preparar(); $('tabs').classList.add('arrastra'); }
+      else { S.modo = 'v'; return; }
+    }
+    e.preventDefault();
+    var hay = S.vec[S.i + (dx < 0 ? 1 : -1)];
+    if (!hay) dx = dx / 3.5; // en la primera o la última se resiste, como goma
+    S.dx = dx; colocar(dx, false);
+    moverBurbujaLibre(S.i - dx / S.W);
+  }, { passive:false });
+  function moverBurbujaLibre(f) { $('tabs').style.setProperty('--i', Math.max(0, Math.min(TABS.length - 1, f))); }
+  function terminar() {
+    if (!S || S.modo !== 'h') { S = null; return; }
+    var s = S; s.modo = 'fin'; OCUP = true; $('tabs').classList.remove('arrastra');
+    var vel = s.dx / Math.max(1, Date.now() - s.t0), dir = s.dx < 0 ? 1 : -1, dest = s.vec[s.i + dir];
+    var pasa = dest && (Math.abs(s.dx) > s.W * 0.3 || (Math.abs(s.dx) > 30 && Math.abs(vel) > 0.35));
+    if (pasa) {
+      colocar(-dir * s.W, true); moverBurbuja(s.i + dir);
+      setTimeout(function () {
+        V.scrolls[V.tab] = window.scrollY;
+        V.tab = TABS[s.i + dir][0]; V.sub = null; V.conteo = false; V.maleta = null; V.malModo = null; V.malSel = {};
+        limpiar(s); pintar(); window.scrollTo(0, dest.y); OCUP = false;
+      }, 320);
+    } else {
+      colocar(0, true); moverBurbuja(s.i, true);
+      setTimeout(function () { limpiar(s); Object.keys(s.vec).forEach(function (j) { s.vec[j].v.innerHTML = ''; }); OCUP = false; }, 320);
+    }
+  }
+  document.addEventListener('touchend', terminar);
+  document.addEventListener('touchcancel', terminar);
+})();
 function pintar() {
   if (!D) return;
   TABS.forEach(function (t) { $('tab-' + t[0]).classList.toggle('activa', V.tab === t[0]); $('v-' + t[0]).classList.toggle('activa', V.tab === t[0]); });
+  moverBurbuja(idxTab(V.tab));
   $('flotante').style.display = V.tab === 'hoy' || V.tab === 'ventas' ? 'flex' : 'none';
   ({ hoy:pintarHoy, ventas:pintarVentas, dias:pintarDias, stock:pintarStock, mas:pintarMas })[V.tab]();
 }
