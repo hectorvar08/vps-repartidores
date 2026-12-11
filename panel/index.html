@@ -72,18 +72,25 @@
     background:repeating-linear-gradient(135deg, rgba(255,255,255,.16) 0 3px, transparent 3px 7px), linear-gradient(90deg, #C22A63, #D93A76 60%, #EE7FA6); }
   .mes-gan .bola { flex:none; padding:2px 9px; border-radius:20px; color:#fff; font-weight:800; font-size:12px; background:var(--pitaya); }
   .venta .mod { display:block; font-weight:700; padding:0; background:none; border:0; box-shadow:none; border-radius:0; text-align:left; font-size:16px; }
-  /* Calendario de Ventas (11 dic) */
-  .cal { display:grid; grid-template-columns:repeat(30, 1fr); gap:8px; margin-top:16px; }
-  .cal-dia { background:var(--capa); border-radius:14px; box-shadow:var(--sombra); padding:8px 2px 9px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:1px; transition:transform .15s ease; }
-  .cal-dia:active, .cal-dia.tocado { transform:scale(.94); }
-  .cal-dia small { font-size:11px; color:var(--suave); line-height:1.1; }
-  .cal-dia b { font-family:Sora, sans-serif; font-size:19px; line-height:1.15; }
-  .cal-dia .cv { font-size:12px; color:var(--suave); font-weight:700; line-height:1.2; }
-  .cal-dia .cal-barra { display:block; width:70%; height:4px; border-radius:4px; background:var(--capa2); overflow:hidden; margin-top:4px; }
+  /* Calendario de Ventas (11 dic): como calendario de pared */
+  .cal-hoja { position:relative; margin-top:30px; background:var(--capa); border-radius:var(--r-grande); box-shadow:var(--sombra); }
+  .cal-hoja::before, .cal-hoja::after { content:''; position:absolute; top:-12px; width:12px; height:30px; border-radius:7px; background:var(--capa); border:3px solid var(--pitaya); box-shadow:0 2px 6px rgba(30,33,50,.12); z-index:1; }
+  .cal-hoja::before { left:24%; } .cal-hoja::after { right:24%; }
+  .cal-mes { font-family:Sora, sans-serif; font-size:19px; font-weight:700; color:#fff; text-align:center; background:linear-gradient(180deg, #E04A84, var(--pitaya)); border-radius:var(--r-grande) var(--r-grande) 0 0; padding:20px 12px 14px; }
+  .cal-cuerpo { padding:12px 12px 12px; }
+  .cal-sem, .cal { display:grid; grid-template-columns:repeat(7, 1fr); }
+  .cal-sem span { text-align:center; font-size:12px; font-weight:700; color:var(--suave); padding-bottom:6px; }
+  .cal { border-top:1px solid var(--linea); border-left:1px solid var(--linea); }
+  .cal > * { border-right:1px solid var(--linea); border-bottom:1px solid var(--linea); min-height:62px; }
+  .cal-dia { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; padding:6px 2px 6px; gap:2px; transition:transform .15s ease, background .15s; }
+  .cal-dia:active, .cal-dia.tocado { background:var(--pitaya-suave); }
+  .cal-dia b { font-family:Sora, sans-serif; font-size:15px; line-height:1.1; }
+  .cal-dia .cv { font-size:12px; color:var(--suave); font-weight:700; line-height:1.2; margin-top:auto; }
+  .cal-dia .cal-barra { display:block; width:70%; height:4px; border-radius:4px; background:var(--capa2); overflow:hidden; }
   .cal-dia .cal-barra i { display:block; height:100%; border-radius:4px; }
-  .cal-dia.hoy { box-shadow:inset 0 0 0 2px var(--pitaya), var(--sombra); }
-  .cal-dia.hoy b { color:var(--pitaya); }
-  .cal-dia.fut { opacity:.4; box-shadow:none; background:var(--capa2); }
+  .cal-dia.hoy b { color:#fff; background:var(--pitaya); border-radius:50%; width:26px; height:26px; display:grid; place-content:center; }
+  .cal-dia.fut b { color:var(--tenue); font-weight:500; }
+  .cal-vacio { background:var(--capa2); opacity:.5; }
   .zoom-capa { position:fixed; inset:0; z-index:30; overflow:hidden; background:var(--noche); will-change:transform, opacity; pointer-events:none; }
   #v-ventas { will-change:auto; }
   .atras-cal { width:38px; height:38px; border-radius:50%; display:grid; place-content:center; background:var(--capa); box-shadow:var(--sombra); flex:none; }
@@ -921,16 +928,20 @@ function calHtml() {
   var h = cabeza('Ventas', esc(D.mes));
   h += '<div class="resumen-dia"><div><small>Ventas</small><b>' + entero(t.v) + '</b></div><div><small>Ganancia</small><b>' + dinero(t.g) + '</b></div><div><small>Neto</small><b>' + dinero(t.g - t.gas) + '</b></div></div>';
   h += '<div class="resumen-dia" style="margin-top:8px;grid-template-columns:repeat(2,1fr)"><div><small>Gasolina</small><b>' + dinero(t.gas) + '</b></div><div><small>Restock</small><b>' + dinero(t.r) + '</b></div></div>';
-  var n = D.dias.length, ult = n - 25, metaV = metaDia(0) || 15;
-  h += '<div class="cal">';
+  // Calendario de pared: mes, días de la semana (D L M M J V S) y cada día en su columna
+  var metaV = metaDia(0) || 15, SEM = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+  var ini = Math.max(0, SEM.indexOf(corto(D.dias[0].etiqueta).d));
+  h += '<div class="cal-hoja"><div class="cal-mes">' + esc(D.mes.charAt(0).toUpperCase() + D.mes.slice(1)) + '</div><div class="cal-cuerpo">';
+  h += '<div class="cal-sem">' + ['D','L','M','M','J','V','S'].map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div><div class="cal">';
+  for (var b = 0; b < ini; b++) h += '<span class="cal-vacio"></span>';
   D.dias.forEach(function (c) {
-    var k = corto(c.etiqueta), fut = c.d > D.hoy, p = Math.max(0, Math.min(1, c.ventas / metaV));
-    var span = c.d > 25 && ult > 0 ? Math.round(30 / ult) : 6;
-    h += '<button class="cal-dia' + (c.d === D.hoy ? ' hoy' : '') + (fut ? ' fut' : '') + '" id="cal-' + c.d + '" style="grid-column:span ' + span + '"' + (fut ? ' disabled' : ' onclick="abrirDiaCal(' + c.d + ')"') + '>' +
-         '<small>' + esc(k.d) + '</small><b>' + esc(('0' + k.n).slice(-2)) + '</b>' +
-         (fut ? '<span class="cv">&nbsp;</span>' : '<span class="cv">' + c.ventas + '</span>') +
-         '<i class="cal-barra"><i style="width:' + (p * 100) + '%;background:' + colorMeta(p) + '"></i></i></button>';
+    var fut = c.d > D.hoy, p = Math.max(0, Math.min(1, c.ventas / metaV));
+    h += '<button class="cal-dia' + (c.d === D.hoy ? ' hoy' : '') + (fut ? ' fut' : '') + '" id="cal-' + c.d + '"' + (fut ? ' disabled' : ' onclick="abrirDiaCal(' + c.d + ')"') + '>' +
+         '<b>' + c.d + '</b>' + (fut ? '' : '<span class="cv">' + c.ventas + '</span><i class="cal-barra"><i style="width:' + (p * 100) + '%;background:' + colorMeta(p) + '"></i></i>') + '</button>';
   });
+  var resto = (7 - (ini + D.dias.length) % 7) % 7;
+  for (var b2 = 0; b2 < resto; b2++) h += '<span class="cal-vacio"></span>';
+  h += '</div></div>';
   h += '</div>';
   return h;
 }
