@@ -71,6 +71,25 @@
   .mes-gan .tubo i { display:block; height:100%; min-width:10px; border-radius:7px; transition:width .6s ease;
     background:repeating-linear-gradient(135deg, rgba(255,255,255,.16) 0 3px, transparent 3px 7px), linear-gradient(90deg, #C22A63, #D93A76 60%, #EE7FA6); }
   .mes-gan .bola { flex:none; padding:2px 9px; border-radius:20px; color:#fff; font-weight:800; font-size:12px; background:var(--pitaya); }
+  .venta .mod { display:block; font-weight:700; padding:0; background:none; border:0; box-shadow:none; border-radius:0; text-align:left; font-size:16px; }
+  /* Calendario de Ventas (11 dic) */
+  .cal { display:grid; grid-template-columns:repeat(30, 1fr); gap:8px; margin-top:16px; }
+  .cal-dia { background:var(--capa); border-radius:14px; box-shadow:var(--sombra); padding:8px 2px 9px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:1px; transition:transform .15s ease; }
+  .cal-dia:active, .cal-dia.tocado { transform:scale(.94); }
+  .cal-dia small { font-size:11px; color:var(--suave); line-height:1.1; }
+  .cal-dia b { font-family:Sora, sans-serif; font-size:19px; line-height:1.15; }
+  .cal-dia .cv { font-size:12px; color:var(--suave); font-weight:700; line-height:1.2; }
+  .cal-dia .cal-barra { display:block; width:70%; height:4px; border-radius:4px; background:var(--capa2); overflow:hidden; margin-top:4px; }
+  .cal-dia .cal-barra i { display:block; height:100%; border-radius:4px; }
+  .cal-dia.hoy { box-shadow:inset 0 0 0 2px var(--pitaya), var(--sombra); }
+  .cal-dia.hoy b { color:var(--pitaya); }
+  .cal-dia.fut { opacity:.4; box-shadow:none; background:var(--capa2); }
+  .zoom-capa { position:fixed; inset:0; z-index:30; overflow:hidden; background:var(--noche); will-change:transform, opacity; pointer-events:none; }
+  #v-ventas { will-change:auto; }
+  .atras-cal { width:38px; height:38px; border-radius:50%; display:grid; place-content:center; background:var(--capa); box-shadow:var(--sombra); flex:none; }
+  .atras-cal svg { width:20px; height:20px; stroke:var(--texto); }
+  .resumen-dia.cuatro { grid-template-columns:repeat(4, 1fr); }
+  .resumen-dia.cuatro b { font-size:15px; }
   /* Avisos */
   .aviso-item { display:flex; align-items:center; gap:12px; width:100%; text-align:left; background:var(--capa); border-radius:var(--r); padding:14px 16px; min-height:56px; box-shadow:var(--sombra); }
   .aviso-item + .aviso-item { margin-top:8px; }
@@ -121,7 +140,6 @@
   /* Tarjeta de venta */
   .venta { display:grid; grid-template-columns:1fr auto; gap:4px 12px; width:100%; text-align:left; background:var(--capa); border-radius:var(--r); padding:14px 16px; box-shadow:var(--sombra); }
   .venta + .venta { margin-top:8px; }
-  .venta .mod { font-weight:700; }
   .venta .det { color:var(--suave); font-size:14px; }
   .venta .precio { font-family:Sora, sans-serif; font-weight:600; text-align:right; }
   .quien { display:inline-flex; align-items:center; gap:6px; font-size:13px; color:var(--suave); }
@@ -291,6 +309,7 @@
   <div class="cargando-total" id="cargando"><div class="rueda"></div><div>Abriendo tu negocio…</div></div>
   <section class="vista" id="v-hoy"></section>
   <section class="vista" id="v-ventas"></section>
+  <section class="vista" id="v-pendientes"></section>
   <section class="vista" id="v-dias"></section>
   <section class="vista" id="v-stock"></section>
   <section class="vista" id="v-mas"></section>
@@ -333,11 +352,12 @@
 <script>
 // ===================== Estado =====================
 var D = null;                          // todo lo que viene de la hoja
-var V = { tab:'hoy', diaSel:null, sub:null, filtroStock:'', conteo:false, maleta:null, malSec:'tiene', malModo:null, malSel:{} };
+var V = { tab:'hoy', cal:true, diaSel:null, sub:null, filtroStock:'', conteo:false, maleta:null, malSec:'tiene', malModo:null, malSel:{} };
 var COLORES = { 'Héctor':'#5B63E6', 'André':'#E8871E', 'Néstor':'#0F9A82', 'Isabela':'#D93A76', 'Alexis':'#D7383F' };
 var ICON = {
   hoy:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
-  ventas:'<path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/>',
+  ventas:'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  pendientes:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5M3.5 18l1.5 1.5 2.5-2.5"/>',
   dias:'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   stock:'<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/>',
   mas:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
@@ -438,7 +458,7 @@ function cabeza(titulo, sub) {
 }
 
 // ===================== Navegación =====================
-var TABS = [['hoy','Hoy'],['ventas','Ventas'],['dias','Días'],['stock','Stock'],['mas','Más']];
+var TABS = [['hoy','Hoy'],['ventas','Ventas'],['pendientes','Pendientes'],['stock','Stock'],['mas','Más']];  // 11 dic: Ventas + Cierre diario = calendario
 $('tabs').insertAdjacentHTML('beforeend', TABS.map(function (t) {
   return '<button id="tab-' + t[0] + '" aria-label="' + t[1] + '" onclick="tocarTab(\'' + t[0] + '\')">' + svg(t[0]) + '</button>';
 }).join(''));
@@ -451,6 +471,7 @@ function irTab(t, sub) {
 }
 // Tocar una pestaña de abajo: si ya estás en ella sube hasta arriba; si no, regresa a donde ibas (como Instagram).
 function tocarTab(t) {
+  if (t === 'ventas' && V.tab === 'ventas' && !V.cal) { cerrarDiaCal(); return; }
   if (t === V.tab) { irTab(t); return; }
   var y = V.scrolls[t] || 0; irTab(t); window.scrollTo(0, y);
 }
@@ -485,7 +506,7 @@ function moverBurbuja(i, sinEstirar) {
 (function () {
   var S = null, OCUP = false;
   function bloqueado(el) {
-    if (!D || OCUP || V.conteo || V.malModo || $('hoja').classList.contains('abierta')) return true;
+    if (!D || OCUP || ZOCUP || V.conteo || V.malModo || $('hoja').classList.contains('abierta')) return true;
     for (; el && el !== document.body; el = el.parentElement) {
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.closest && el.closest('nav')) return true;
       if (el.scrollWidth > el.clientWidth + 2) { var ox = getComputedStyle(el).overflowX; if (ox === 'auto' || ox === 'scroll') return true; }
@@ -501,7 +522,7 @@ function moverBurbuja(i, sinEstirar) {
       var t = TABS[j][0], guardaSub = V.sub, guardaTab = V.tab, guardaMal = V.maleta, ny = V.scrolls[t] || 0;
       v.style.cssText = 'display:block;position:absolute;left:16px;right:16px;top:' + (cur.offsetTop + sy - ny) + 'px;will-change:transform;';
       V.tab = t; V.sub = null; V.maleta = null;
-      try { ({ hoy:pintarHoy, ventas:pintarVentas, dias:pintarDias, stock:pintarStock, mas:pintarMas })[t](); } catch (er) {}
+      try { ({ hoy:pintarHoy, ventas:pintarVentas, pendientes:pintarPendientes, stock:pintarStock, mas:pintarMas })[t](); } catch (er) {}
       V.tab = guardaTab; V.sub = guardaSub; V.maleta = guardaMal;
       if (window.scrollY !== sy) window.scrollTo(0, sy);
       S.vec[j] = { v:v, y:ny };
@@ -527,6 +548,7 @@ function moverBurbuja(i, sinEstirar) {
     S = { x0:e.touches[0].clientX, y0:e.touches[0].clientY, t0:Date.now(), modo:null, dx:0 };
   }, { passive:true });
   document.addEventListener('touchmove', function (e) {
+    if (S && !S.modo && e.touches.length > 1) { S = null; return; }
     if (!S || S.modo === 'v' || S.modo === 'fin') return;
     var dx = e.touches[0].clientX - S.x0, dy = e.touches[0].clientY - S.y0;
     if (!S.modo) {
@@ -565,8 +587,8 @@ function pintar() {
   if (!D) return;
   TABS.forEach(function (t) { $('tab-' + t[0]).classList.toggle('activa', V.tab === t[0]); $('v-' + t[0]).classList.toggle('activa', V.tab === t[0]); });
   moverBurbuja(idxTab(V.tab));
-  $('flotante').style.display = V.tab === 'hoy' || V.tab === 'ventas' ? 'flex' : 'none';
-  ({ hoy:pintarHoy, ventas:pintarVentas, dias:pintarDias, stock:pintarStock, mas:pintarMas })[V.tab]();
+  $('flotante').style.display = V.tab === 'hoy' || (V.tab === 'ventas' && !V.cal) ? 'flex' : 'none';
+  ({ hoy:pintarHoy, ventas:pintarVentas, pendientes:pintarPendientes, stock:pintarStock, mas:pintarMas })[V.tab]();
 }
 
 // ===================== HOY =====================
@@ -862,18 +884,19 @@ function resumenCierre(d) {
 }
 
 // ===================== VENTAS =====================
-function irDiaVentas(d) { V.diaSel = d; irTab('ventas'); }
-function pintarVentas() {
-  var d = V.diaSel, dv = diaVentas(d), c = D.dias[d - 1] || {};
-  var h = cabeza('Ventas', esc(dv.etiqueta || etiqueta(d)) + (d === D.hoy ? ' · hoy' : ''));
+function irDiaVentas(d) { V.diaSel = d; V.cal = false; irTab('ventas'); }
+function diaHtml(d) {
+  var dv = diaVentas(d), c = D.dias[d - 1] || {};
+  var h = '<div class="cabeza"><div style="display:flex;align-items:center;gap:10px"><button class="atras-cal" aria-label="Calendario" onclick="cerrarDiaCal()">' + svg('atras') + '</button><div><h1>' + esc(dv.etiqueta || etiqueta(d)) + '</h1><div class="sub">' + (d === D.hoy ? 'Hoy · ' : '') + 'Junta los dedos para regresar</div></div></div>' +
+    '<button class="refrescar" aria-label="Actualizar" onclick="refrescar(true)">' + svg('refrescar') + '</button></div>';
   h += '<div class="tira" id="tira">';
   D.dias.forEach(function (x) {
     var k = corto(x.etiqueta);
-    h += '<button class="chip-dia' + (x.d === d ? ' sel' : '') + (x.d === D.hoy ? ' hoy' : '') + (x.ventas ? ' con' : '') + '" id="chip-' + x.d + '" onclick="V.diaSel=' + x.d + ';pintar()"><small>' + esc(k.d) + '</small><b>' + esc(k.n) + '</b><span class="marca-ventas"></span></button>';
+    h += '<button class="chip-dia' + (x.d === d ? ' sel' : '') + (x.d === D.hoy ? ' hoy' : '') + (x.ventas ? ' con' : '') + '" id="chip-' + x.d + '" onclick="V.diaSel=' + x.d + ';pintarVentas()"><small>' + esc(k.d) + '</small><b>' + esc(k.n) + '</b><span class="marca-ventas"></span></button>';
   });
   h += '</div>';
   var com = dv.ventas.reduce(function (s, v) { return s + (v.comision || 0); }, 0);
-  h += '<div class="resumen-dia"><div><small>Ventas</small><b>' + dv.ventas.length + '</b></div><div><small>Ganancia</small><b>' + dinero(c.ganancia) + '</b></div><div><small>Comisiones</small><b>' + dinero(com) + '</b></div></div>';
+  h += '<div class="resumen-dia cuatro"><div><small>Ventas</small><b>' + (c.ventas || 0) + '</b></div><div><small>Ganancia</small><b>' + dinero(c.ganancia) + '</b></div><div><small>Gasolina</small><b>' + dinero(c.gasolina || 0) + '</b></div><div><small>Comisiones</small><b>' + dinero(com) + '</b></div></div>';
   if (c.desglose && /mayoreo = /.test(c.desglose) && !/\+ 0 mayoreo/.test(c.desglose)) h += '<div class="tenue" style="margin-top:8px">' + esc(c.desglose) + '</div>';
   h += '<div style="margin-top:14px">';
   if (!dv.ventas.length) h += '<div class="caja vacio">Sin ventas este día. Toca <b>Venta</b> para agregar una.</div>';
@@ -888,8 +911,114 @@ function pintarVentas() {
   h += '</div>';
   if (dv.cerrado) h += '<div class="tenue" style="text-align:center;margin-top:16px">Día cerrado ✓</div>';
   else if (dv.ventas.length) h += '<button class="btn" style="margin-top:16px" onclick="abrirCierre(' + d + ')">Cerrar ' + esc(dv.etiqueta) + '</button>';
-  $('v-ventas').innerHTML = h;
-  var chip = $('chip-' + d); if (chip) chip.scrollIntoView({ inline:'center', block:'nearest' });
+  return h;
+}
+
+// ===== Calendario del mes (11 dic): toca un día y se acerca (zoom) a sus ventas =====
+function calHtml() {
+  var t = { v:0, g:0, gas:0, r:0 };
+  D.dias.forEach(function (c) { t.v += c.ventas; t.g += c.ganancia; t.gas += c.gasolina || 0; t.r += c.restock; });
+  var h = cabeza('Ventas', esc(D.mes));
+  h += '<div class="resumen-dia"><div><small>Ventas</small><b>' + entero(t.v) + '</b></div><div><small>Ganancia</small><b>' + dinero(t.g) + '</b></div><div><small>Neto</small><b>' + dinero(t.g - t.gas) + '</b></div></div>';
+  h += '<div class="resumen-dia" style="margin-top:8px;grid-template-columns:repeat(2,1fr)"><div><small>Gasolina</small><b>' + dinero(t.gas) + '</b></div><div><small>Restock</small><b>' + dinero(t.r) + '</b></div></div>';
+  var n = D.dias.length, ult = n - 25, metaV = metaDia(0) || 15;
+  h += '<div class="cal">';
+  D.dias.forEach(function (c) {
+    var k = corto(c.etiqueta), fut = c.d > D.hoy, p = Math.max(0, Math.min(1, c.ventas / metaV));
+    var span = c.d > 25 && ult > 0 ? Math.round(30 / ult) : 6;
+    h += '<button class="cal-dia' + (c.d === D.hoy ? ' hoy' : '') + (fut ? ' fut' : '') + '" id="cal-' + c.d + '" style="grid-column:span ' + span + '"' + (fut ? ' disabled' : ' onclick="abrirDiaCal(' + c.d + ')"') + '>' +
+         '<small>' + esc(k.d) + '</small><b>' + esc(('0' + k.n).slice(-2)) + '</b>' +
+         (fut ? '<span class="cv">&nbsp;</span>' : '<span class="cv">' + c.ventas + '</span>') +
+         '<i class="cal-barra"><i style="width:' + (p * 100) + '%;background:' + colorMeta(p) + '"></i></i></button>';
+  });
+  h += '</div>';
+  return h;
+}
+function pintarVentas() {
+  var vv = $('v-ventas');
+  if (V.cal) { vv.innerHTML = calHtml(); return; }
+  vv.innerHTML = diaHtml(V.diaSel);
+  var chip = $('chip-' + V.diaSel); if (chip) chip.scrollIntoView({ inline:'center', block:'nearest' });
+}
+var ZOCUP = false;
+var ZOOM = { dur:440, curva:'cubic-bezier(.22,.9,.24,1)', chico:.16 };
+function capaZoom(html) {
+  var c = document.createElement('div'); c.className = 'zoom-capa';
+  c.innerHTML = '<main>' + html + '</main>'; document.body.appendChild(c); return c;
+}
+function abrirDiaCal(d) {
+  if (ZOCUP) return; var el = $('cal-' + d); if (!el) return;
+  ZOCUP = true;
+  var vv = $('v-ventas'), r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, vr = vv.getBoundingClientRect();
+  var capa = capaZoom(diaHtml(d));
+  capa.style.transformOrigin = cx + 'px ' + cy + 'px';
+  capa.style.transform = 'scale(' + ZOOM.chico + ')'; capa.style.opacity = '0';
+  vv.style.transformOrigin = (cx - vr.left) + 'px ' + (cy - vr.top) + 'px';
+  el.classList.add('tocado');
+  requestAnimationFrame(function () { requestAnimationFrame(function () {
+    var tr = 'transform ' + ZOOM.dur + 'ms ' + ZOOM.curva + ', opacity ' + (ZOOM.dur * .7) + 'ms ease';
+    capa.style.transition = tr; vv.style.transition = tr;
+    capa.style.transform = 'scale(1)'; capa.style.opacity = '1';
+    vv.style.transform = 'scale(3.2)'; vv.style.opacity = '0';
+  }); });
+  setTimeout(function () {
+    V.scrolls.cal = window.scrollY; V.cal = false; V.diaSel = d;
+    vv.style.cssText = ''; pintarVentas(); $('flotante').style.display = 'flex'; window.scrollTo(0, 0); capa.remove(); ZOCUP = false;
+  }, ZOOM.dur + 30);
+}
+// Regresar al calendario: zoom hacia afuera (también al juntar los dedos)
+function cerrarDiaCal(desde) {
+  if (ZOCUP || V.cal) return; ZOCUP = true;
+  var vv = $('v-ventas'), d = V.diaSel, y = V.scrolls.cal || 0;
+  var capa = capaZoom(calHtml());
+  capa.scrollTop = y;
+  var el = capa.querySelector('#cal-' + d), r = el ? el.getBoundingClientRect() : { left:innerWidth / 2, top:innerHeight / 2, width:0, height:0 };
+  var cx = r.left + r.width / 2, cy = r.top + r.height / 2, vr = vv.getBoundingClientRect();
+  capa.style.transformOrigin = cx + 'px ' + cy + 'px'; capa.style.transform = 'scale(3.2)'; capa.style.opacity = '0';
+  if (el) el.classList.add('tocado');
+  vv.style.transformOrigin = (cx - vr.left) + 'px ' + (cy - vr.top) + 'px';
+  if (desde) { vv.style.transform = 'scale(' + desde + ')'; }
+  requestAnimationFrame(function () { requestAnimationFrame(function () {
+    var tr = 'transform ' + ZOOM.dur + 'ms ' + ZOOM.curva + ', opacity ' + (ZOOM.dur * .7) + 'ms ease';
+    capa.style.transition = tr; vv.style.transition = tr;
+    capa.style.transform = 'scale(1)'; capa.style.opacity = '1';
+    vv.style.transform = 'scale(' + ZOOM.chico + ')'; vv.style.opacity = '0';
+  }); });
+  setTimeout(function () {
+    V.cal = true; vv.style.cssText = ''; pintarVentas(); $('flotante').style.display = 'none'; window.scrollTo(0, y);
+    var e2 = $('cal-' + d); if (e2) { e2.classList.add('tocado'); setTimeout(function () { e2.classList.remove('tocado'); }, 500); }
+    capa.remove(); ZOCUP = false;
+  }, ZOOM.dur + 30);
+}
+// Pellizco con dos dedos dentro del día: la pantalla se achica con los dedos; si sueltas lo bastante chico, regresa al calendario
+(function () {
+  var P = null;
+  function dist(t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+  document.addEventListener('touchstart', function (e) {
+    if (V.tab !== 'ventas' || V.cal || ZOCUP || e.touches.length !== 2) return;
+    var vr = $('v-ventas').getBoundingClientRect();
+    P = { d0:dist(e.touches), s:1, ox:(e.touches[0].clientX + e.touches[1].clientX) / 2 - vr.left, oy:(e.touches[0].clientY + e.touches[1].clientY) / 2 - vr.top };
+  }, { passive:true });
+  document.addEventListener('touchmove', function (e) {
+    if (!P || e.touches.length !== 2) return;
+    e.preventDefault();
+    var s = Math.max(.35, Math.min(1.04, dist(e.touches) / P.d0)); P.s = s;
+    var vv = $('v-ventas'); vv.style.transition = 'none'; vv.style.transformOrigin = P.ox + 'px ' + P.oy + 'px';
+    vv.style.transform = 'scale(' + s + ')'; vv.style.opacity = String(Math.max(.4, Math.min(1, 1 - (1 - s) * 1.1)));
+  }, { passive:false });
+  document.addEventListener('touchend', function (e) {
+    if (!P || e.touches.length > 1) return;
+    var s = P.s, vv = $('v-ventas'); P = null;
+    if (s < .86) { cerrarDiaCal(s); return; }
+    vv.style.transition = 'transform .28s cubic-bezier(.2,.8,.2,1), opacity .2s'; vv.style.transform = 'scale(1)'; vv.style.opacity = '1';
+    setTimeout(function () { vv.style.cssText = ''; }, 300);
+  });
+})();
+// ===== Pendientes (11 dic): sección nueva, falta que él diga qué lleva =====
+function pintarPendientes() {
+  $('v-pendientes').innerHTML = cabeza('Pendientes', 'Lo que tienes por hacer') +
+    '<div class="caja vacio">Aquí van a ir tus pendientes.<br><span class="tenue">Dime qué quieres que salga y lo armo.</span></div>';
 }
 function cerrarDiaConfirm(d) {
   var dv = diaVentas(d);
