@@ -765,7 +765,7 @@ function transfHtml(lista) {
 function todoDiaHtml(d) {
   // 11 dic: orden que él pidió: efectivo, transferencias, total, comisiones, gasolina, restock y "Te queda"
   var m = dineroDia(d), h = '<div class="todo-dia">';
-  h += abreHtml('efe', '💵 Efectivo', m.efe, porQuienHtml(m.efePor, m.comision));
+  h += abreHtml('efe', '💵 Efectivo', m.efe, porQuienHtml(m.efePor));
   h += abreHtml('tra', '🏦 Transferencias', m.tra, transfHtml(m.traLista));
   if (m.sinDesglose) h += '<div class="linea-dinero"><span>Mixtos sin desglose</span><span class="num">' + dinero(m.sinDesglose) + '</span></div>';
   h += '<div class="linea-dinero"><span><b>Total cobrado</b></span><span class="num">' + dinero(m.total) + '</span></div>';
