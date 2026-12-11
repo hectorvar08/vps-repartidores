@@ -144,7 +144,7 @@ var API = (function () {
       var iso2 = isoDe(M.y, M.m, d2), c = cierreDe(iso2), info = diasInfo[iso2] || {};
       var total = c.men + c.myn;
       var perd = R.perdidas.filter(function (x) { return x.dia === iso2; }).length;
-      dias.push({ d: d2, etiqueta: etiqueta(iso2, true), ventas: total, ganancia: c.gan, gasolina: num(info.gasolina), perdidas: perd,
+      dias.push({ d: d2, etiqueta: etiqueta(iso2, true), ventas: total, ganancia: c.gan, gasolina: num(info.gasolina), gasRep: info.gas_rep || {}, perdidas: perd,
                   repartidores: c.reps, restock: total + c.reps ? c.restock : 0,
                   crecio: c.restock && costoProm ? Math.round((c.restock / costoProm - (c.men + c.mypz) - c.reps) * 10) / 10 : null,
                   desglose: total ? c.men + ' menudeo + ' + c.myn + ' mayoreo = ' + total + (c.mypz ? ' (' + c.mypz + ' piezas de mayoreo)' : '') : '' });
@@ -438,6 +438,16 @@ var API = (function () {
       var x = valor === '' || valor === null ? null : redondo(valor);
       if (x !== null && !(x >= 0)) throw new Error('La gasolina no está bien.');
       await upsertDia(fechaDia(d), { gasolina: x }); return cargar();
+    },
+    // 11 dic: gasolina de cada repartidor en su corte; también suma o resta en la gasolina del día
+    guardarGasRep: async function (d, quien, valor) {
+      var x = valor === '' || valor === null ? 0 : redondo(valor);
+      if (!(x >= 0)) throw new Error('La gasolina no está bien.');
+      var iso = fechaDia(d), r = await sb.from('dias').select('*').eq('dia', iso); err(r.error);
+      var fila = (r.data || [])[0] || {}, gr = Object.assign({}, fila.gas_rep || {}), antes = Number(gr[quien]) || 0;
+      if (x) gr[quien] = x; else delete gr[quien];
+      var total = (Number(fila.gasolina) || 0) - antes + x;
+      await upsertDia(iso, { gas_rep: gr, gasolina: total || (fila.gasolina === null || fila.gasolina === undefined ? null : 0) }); return cargar();
     },
     guardarActividad: async function (d, valores) { await upsertDia(fechaDia(d), { actividad: actividadObj(valores) }); return cargar(); },
     guardarMeta: async function (celda, valor) {

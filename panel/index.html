@@ -218,6 +218,14 @@
   .corte-chips .chip i { width:8px; height:8px; border-radius:50%; display:inline-block; }
   .corte-chips .chip.sel i { background:#fff !important; }
   .queda.debes { background:var(--ambar-suave); }
+  .gas-rep { display:flex; gap:6px; align-items:center; }
+  .gas-rep .entrada { width:84px; padding:6px 10px; min-height:0; height:36px; text-align:right; }
+  .gas-rep .chip { padding:6px 12px; }
+  .entrega { margin-top:12px; padding:14px 16px; border-radius:14px; background:var(--pitaya); color:#fff; display:flex; justify-content:space-between; align-items:center; gap:10px; box-shadow:0 8px 24px rgba(217,58,118,.28); }
+  .entrega span { font-size:16px; font-weight:700; display:flex; flex-direction:column; }
+  .entrega small { font-size:12px; font-weight:500; opacity:.85; }
+  .entrega b { font-family:Sora, sans-serif; font-size:26px; }
+  .entrega.debes { background:var(--ambar); box-shadow:none; }
   .queda.debes b { color:var(--ambar); }
   .paso-cierre { font-size:13px; font-weight:800; color:var(--pitaya); margin:22px 0 6px; }
   .busca { position:relative; }
@@ -323,7 +331,7 @@
   .login form { width:100%; max-width:360px; display:flex; flex-direction:column; gap:10px; margin-top:8px; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="api.js?v=7"></script>
+<script src="api.js?v=8"></script>
 <script src="../menu/menu.js?v=2"></script>
 <script>MenuVPS.base = '../menu/';</script>
 
@@ -684,8 +692,13 @@ function corteDia(d, quien) {
     if (v.comision !== null && v.comision !== undefined) r.com += v.comision; else r.pendCom++;
   });
   r.total = r.efe + r.tra + r.sinDesglose;
-  r.entrega = r.efe - r.com;
+  var gr = (D.dias[d - 1] || {}).gasRep || {}; r.gas = Number(gr[quien]) || 0;
+  r.entrega = r.efe - r.com - r.gas;
   return r;
+}
+function guardarGasRep(d, q) {
+  var b = $('gr-b'); b.disabled = true; b.textContent = '…';
+  servidor('guardarGasRep', [d, q, $('gr-in').value], function () { toast('Gasolina guardada'); }, function () { b.disabled = false; b.textContent = 'Guardar'; });
 }
 function corteHtml(d) {
   var q = corteElegido(d), m = corteDia(d, q), h = '';
@@ -694,13 +707,16 @@ function corteHtml(d) {
   }).join('') + '</div>';
   if (!m.n) return h + '<div class="tenue" style="padding:6px 0 2px">' + esc(q) + ' no tiene ventas hoy todavía.</div>';
   h += '<div class="suave" style="font-size:14px;margin-bottom:4px">' + m.n + (m.n === 1 ? ' venta hoy' : ' ventas hoy') + '</div>';
-  h += '<div class="linea-dinero"><span>Total cobrado</span><span class="num">' + dinero(m.total) + '</span></div>';
+  // 11 dic: orden que él pidió
+  h += '<div class="linea-dinero"><span>💵 Efectivo</span><span class="num">' + dinero(m.efe) + '</span></div>';
   h += '<div class="linea-dinero"><span>🏦 Transferencias</span><span class="num">' + dinero(m.tra) + '</span></div>';
-  h += '<div class="linea-dinero"><span>💵 Efectivo cobrado</span><span class="num">' + dinero(m.efe) + '</span></div>';
-  h += '<div class="linea-dinero"><span>Comisiones' + (m.pendCom ? ' <span class="falta">⚠️ ' + m.pendCom + (m.pendCom > 1 ? ' ventas sin comisión' : ' venta sin comisión') + '</span>' : '') + '</span><span class="num">' + dinero(m.com) + '</span></div>';
+  h += '<div class="linea-dinero"><span><b>Total cobrado</b></span><span class="num">' + dinero(m.total) + '</span></div>';
+  h += '<div class="linea-dinero"><span>Comisiones' + (m.pendCom ? ' <span class="falta">⚠️ ' + m.pendCom + (m.pendCom > 1 ? ' sin comisión' : ' sin comisión') + '</span>' : '') + '</span><span class="num">− ' + dinero(m.com) + '</span></div>';
+  h += '<div class="linea-dinero" style="align-items:center"><span>⛽ Gasolina</span><span class="gas-rep"><input class="entrada num" id="gr-in" inputmode="numeric" placeholder="$0" value="' + (m.gas || '') + '">' +
+       '<button class="chip" id="gr-b" onclick="guardarGasRep(' + d + ',\'' + q + '\')">Guardar</button></span></div>';
   if (m.sinDesglose) h += '<div class="tenue" style="margin-top:4px">' + dinero(m.sinDesglose) + ' en pagos mixtos sin desglose (edita la venta para poner cuánto fue de cada uno).</div>';
-  if (m.entrega >= 0) h += '<div class="queda"><span style="font-size:14px">Te entrega<br><span class="tenue">efectivo sin comisiones</span></span><b>' + dinero(m.entrega) + '</b></div>';
-  else h += '<div class="queda debes"><span style="font-size:14px">Tú le pagas<br><span class="tenue">el efectivo no alcanzó para su comisión</span></span><b>' + dinero(-m.entrega) + '</b></div>';
+  if (m.entrega >= 0) h += '<div class="entrega"><span>Te entrega<small>efectivo − comisiones − gasolina</small></span><b>' + dinero(m.entrega) + '</b></div>';
+  else h += '<div class="entrega debes"><span>Tú le pagas<small>el efectivo no alcanzó</small></span><b>' + dinero(-m.entrega) + '</b></div>';
   return h;
 }
 
