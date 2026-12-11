@@ -317,7 +317,7 @@
   .login form { width:100%; max-width:360px; display:flex; flex-direction:column; gap:10px; margin-top:8px; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="api.js?v=5"></script>
+<script src="api.js?v=6"></script>
 <script src="../menu/menu.js?v=2"></script>
 <script>MenuVPS.base = '../menu/';</script>
 
@@ -614,7 +614,7 @@ function pintarHoy() {
        '<div class="centro"><b>' + ventas + '</b><span>de ' + metaV + ' ventas</span></div></div>' +
        '<div><div class="suave" style="font-size:14px">Ganancia de hoy</div><div class="dinero">' + dinero(gan) + '</div>' +
        (metaG ? '<div class="barra"><i style="width:' + (pct(gan / metaG) * 100) + '%"></i></div><div class="tenue" style="margin-top:6px">Meta ' + dinero(metaG) + '</div>' : '') +
-       '<div class="tenue" style="margin-top:8px">Comisiones ' + dinero(com) + (c.gasolina !== null && c.gasolina !== undefined ? ' · Gasolina ' + dinero(c.gasolina) : '') + '</div></div>' +
+       '</div>' +
        todoDiaHtml(hoy) + '</div>';
 
   h += '<h2>Corte del repartidor</h2><div class="caja" id="corte-caja">' + corteHtml(hoy) + '</div>';
@@ -717,6 +717,7 @@ function dineroDia(d) {
     else if (v.quien && v.quien !== 'Héctor') r.pendCom++;
   });
   D.mayoreo.forEach(function (p) { if (p.dia === d) p.items.forEach(function (x) { sumar(x.pago || 'Efectivo', x.total); r.extra++; }); });
+  D.mayoreo.forEach(function (p) { if (p.dia === d && p.comision) { var q = p.quien || 'Mayoreo'; r.comision[q] = (r.comision[q] || 0) + p.comision; r.comTotal += p.comision; } });
   D.repartidores.forEach(function (x) { if (x.dia === etiqueta(d)) { sumar(x.pago || 'Efectivo', x.precio); r.extra++; } });
   var c = D.dias[d - 1] || {};
   r.restock = c.restock || 0; r.gasolina = c.gasolina || 0;
@@ -729,12 +730,16 @@ function dineroDia(d) {
 }
 // Resumen de todo el día (tú + repartidores + mayoreo) en la tarjeta de Hoy
 function todoDiaHtml(d) {
+  // 11 dic: orden que él pidió: efectivo, transferencias, total, comisiones, gasolina, restock y "Te queda"
   var m = dineroDia(d), h = '<div class="todo-dia">';
-  h += '<div class="linea-dinero"><span>Total cobrado</span><span class="num">' + dinero(m.total) + '</span></div>';
   h += '<div class="linea-dinero"><span>💵 Efectivo</span><span class="num">' + dinero(m.efe) + '</span></div>';
   h += '<div class="linea-dinero"><span>🏦 Transferencias</span><span class="num">' + dinero(m.tra) + '</span></div>';
   if (m.sinDesglose) h += '<div class="linea-dinero"><span>Mixtos sin desglose</span><span class="num">' + dinero(m.sinDesglose) + '</span></div>';
-  h += '<div class="linea-dinero"><span>Restock a apartar <span class="tenue">(' + m.piezas + (m.piezas === 1 ? ' pieza' : ' piezas') + ')</span></span><span class="num">' + dinero(m.restock) + '</span></div>';
+  h += '<div class="linea-dinero"><span><b>Total cobrado</b></span><span class="num">' + dinero(m.total) + '</span></div>';
+  h += '<div class="linea-dinero"><span>Comisiones</span><span class="num">− ' + dinero(m.comTotal) + '</span></div>';
+  h += '<div class="linea-dinero"><span>Gasolina</span><span class="num">− ' + dinero(m.gasolina) + '</span></div>';
+  h += '<div class="linea-dinero"><span>Restock <span class="tenue">(' + m.piezas + (m.piezas === 1 ? ' pieza' : ' piezas') + ')</span></span><span class="num">− ' + dinero(m.restock) + '</span></div>';
+  h += '<div class="queda"><span style="font-size:15px;font-weight:700">Te queda</span><b>' + dinero(m.total - m.comTotal - m.gasolina - m.restock) + '</b></div>';
   return h + '</div>';
 }
 function dineroHtml(d) {

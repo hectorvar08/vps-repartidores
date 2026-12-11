@@ -259,7 +259,7 @@ var API = (function () {
 
     // ----- Mayoreo del mes -----
     var mayoreo = pedidos.filter(function (x) { return x.p.dia >= M.ini && x.p.dia <= M.fin; }).map(function (x) {
-      return { fila: x.p.id, fecha: String(serial(x.p.dia)), dia: partes(x.p.dia).d, piezas: x.piezas, total: x.total, costo: x.costo, ganancia: x.ganancia, restock: x.restock,
+      return { fila: x.p.id, fecha: String(serial(x.p.dia)), dia: partes(x.p.dia).d, piezas: x.piezas, total: x.total, costo: x.costo, ganancia: x.ganancia, restock: x.restock, comision: x.comision, quien: x.p.quien || '',
                renglones: x.items.length, notas: x.p.notas || '', pago: x.p.pago || '',
                items: x.items.map(function (i, k) { return { fila: i.id, modelo: i.modelo, sabor: i.sabor, piezas: i.piezas, total: num(i.total), pago: x.p.pago || '', notas: k === 0 ? (x.p.notas || '') : '' }; }) };
     });
