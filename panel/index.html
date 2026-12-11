@@ -63,15 +63,14 @@
   .barra.pitaya i { background:var(--pitaya); }
 
   /* Hoy: barra de ganancia del mes (pitaya, como + Venta) */
-  .mes-gan { background:var(--capa); border-radius:var(--r-grande); padding:16px 18px; box-shadow:var(--sombra); margin-bottom:12px; }
-  .mes-gan .arriba { display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
-  .mes-gan .cifra { font-family:Sora, sans-serif; font-size:22px; font-weight:700; color:var(--pitaya); line-height:1.15; }
-  .mes-gan .linea { display:flex; align-items:center; gap:12px; margin-top:10px; }
-  .mes-gan .tubo { flex:1; height:22px; border-radius:12px; border:2px solid rgba(217,58,118,.45); background:var(--capa2); padding:2px; }
-  .mes-gan .tubo i { display:block; height:100%; min-width:14px; border-radius:9px; transition:width .6s ease;
+  .mes-gan { background:var(--capa); border-radius:var(--r-grande); padding:12px 16px; box-shadow:var(--sombra); margin-bottom:12px; }
+  .mes-gan .arriba { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .mes-gan .cifra { font-family:Sora, sans-serif; font-size:19px; font-weight:700; color:var(--pitaya); line-height:1.1; }
+  .mes-gan .linea { display:flex; align-items:center; gap:10px; margin-top:4px; }
+  .mes-gan .tubo { flex:1; height:14px; border-radius:9px; border:2px solid rgba(217,58,118,.45); background:var(--capa2); padding:2px; }
+  .mes-gan .tubo i { display:block; height:100%; min-width:10px; border-radius:7px; transition:width .6s ease;
     background:repeating-linear-gradient(135deg, rgba(255,255,255,.16) 0 3px, transparent 3px 7px), linear-gradient(90deg, #C22A63, #D93A76 60%, #EE7FA6); }
-  .mes-gan .bola { flex:none; width:50px; height:50px; border-radius:50%; display:grid; place-content:center; color:#fff; font-weight:800; font-size:14px;
-    background:var(--pitaya); box-shadow:0 8px 24px rgba(217,58,118,.30); }
+  .mes-gan .bola { flex:none; padding:2px 9px; border-radius:20px; color:#fff; font-weight:800; font-size:12px; background:var(--pitaya); }
   /* Avisos */
   .aviso-item { display:flex; align-items:center; gap:12px; width:100%; text-align:left; background:var(--capa); border-radius:var(--r); padding:14px 16px; min-height:56px; box-shadow:var(--sombra); }
   .aviso-item + .aviso-item { margin-top:8px; }
@@ -601,15 +600,15 @@ function pintarHoy() {
   var META_GAN_MES = 150000, gasMes = D.dias.reduce(function (s, x) { return s + (Number(x && x.gasolina) || 0); }, 0),
       ganMes = D.dias.reduce(function (s, x) { return s + (Number(x && x.ganancia) || 0); }, 0) - gasMes, pm = Math.max(0, Math.min(1, ganMes / META_GAN_MES));
   h += '<div class="mes-gan"><div class="arriba"><span class="suave" style="font-size:14px">Ganancia del mes</span><span class="tenue">Meta ' + dinero(META_GAN_MES) + '</span></div>' +
-       '<div class="cifra">' + dinero(ganMes) + '</div>' +
-       '<div class="linea"><div class="tubo"><i style="width:' + (pm * 100) + '%"></i></div><div class="bola">' + Math.max(0, Math.floor(ganMes / META_GAN_MES * 100)) + '%</div></div>' +
-       '<div class="tenue" style="margin-top:6px">' + (ganMes >= META_GAN_MES ? '¡Llegaste a tu meta del mes!' : 'Te faltan ' + dinero(META_GAN_MES - ganMes)) + '</div>';
+       '<div class="arriba"><div class="cifra">' + dinero(ganMes) + '</div><div class="bola">' + Math.max(0, Math.floor(ganMes / META_GAN_MES * 100)) + '%</div></div>' +
+       '<div class="linea"><div class="tubo"><i style="width:' + (pm * 100) + '%"></i></div></div>' +
+       '<div class="tenue" style="margin-top:2px;font-size:13px">' + (ganMes >= META_GAN_MES ? '¡Llegaste a tu meta del mes!' : 'Te faltan ' + dinero(META_GAN_MES - ganMes)) + '</div>';
   // Ventas del mes contra su meta (11 dic): misma barra, debajo de la ganancia
   var META_VEN_MES = D.metaVentasMes || 500, venMes = D.dias.reduce(function (s, x) { return s + (Number(x && x.ventas) || 0); }, 0), pv = Math.max(0, Math.min(1, venMes / META_VEN_MES));
-  h += '<div class="arriba" style="margin-top:16px"><span class="suave" style="font-size:14px">Ventas del mes</span><span class="tenue">Meta ' + META_VEN_MES + '</span></div>' +
-       '<div class="cifra">' + venMes + '</div>' +
-       '<div class="linea"><div class="tubo"><i style="width:' + (pv * 100) + '%"></i></div><div class="bola">' + Math.floor(venMes / META_VEN_MES * 100) + '%</div></div>' +
-       '<div class="tenue" style="margin-top:6px">' + (venMes >= META_VEN_MES ? '¡Llegaste a tu meta del mes!' : 'Te faltan ' + (META_VEN_MES - venMes) + ' ventas') + '</div></div>';
+  h += '<div class="arriba" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--capa2)"><span class="suave" style="font-size:14px">Ventas del mes</span><span class="tenue">Meta ' + META_VEN_MES + '</span></div>' +
+       '<div class="arriba"><div class="cifra">' + venMes + '</div><div class="bola">' + Math.floor(venMes / META_VEN_MES * 100) + '%</div></div>' +
+       '<div class="linea"><div class="tubo"><i style="width:' + (pv * 100) + '%"></i></div></div>' +
+       '<div class="tenue" style="margin-top:2px;font-size:13px">' + (venMes >= META_VEN_MES ? '¡Llegaste a tu meta del mes!' : 'Te faltan ' + (META_VEN_MES - venMes) + ' ventas') + '</div></div>';
   h += '<div class="heroe"><div class="anillo"><svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="' + R + '" stroke="var(--capa2)" stroke-width="12" fill="none"/>' +
        '<circle cx="66" cy="66" r="' + R + '" stroke="' + colorMeta(p) + '" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="' + C + '" stroke-dashoffset="' + (C * (1 - p)) + '" style="transition:stroke-dashoffset .6s"/></svg>' +
        '<div class="centro"><b>' + ventas + '</b><span>de ' + metaV + ' ventas</span></div></div>' +
