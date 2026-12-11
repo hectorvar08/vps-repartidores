@@ -221,11 +221,6 @@
   .gas-rep { display:flex; gap:6px; align-items:center; }
   .gas-rep .entrada { width:84px; padding:6px 10px; min-height:0; height:36px; text-align:right; }
   .gas-rep .chip { padding:6px 12px; }
-  .entrega { margin-top:12px; padding:14px 16px; border-radius:14px; background:var(--pitaya); color:#fff; display:flex; justify-content:space-between; align-items:center; gap:10px; box-shadow:0 8px 24px rgba(217,58,118,.28); }
-  .entrega span { font-size:16px; font-weight:700; display:flex; flex-direction:column; }
-  .entrega small { font-size:12px; font-weight:500; opacity:.85; }
-  .entrega b { font-family:Sora, sans-serif; font-size:26px; }
-  .entrega.debes { background:var(--ambar); box-shadow:none; }
   .queda.debes b { color:var(--ambar); }
   .paso-cierre { font-size:13px; font-weight:800; color:var(--pitaya); margin:22px 0 6px; }
   .busca { position:relative; }
@@ -715,8 +710,8 @@ function corteHtml(d) {
   h += '<div class="linea-dinero" style="align-items:center"><span>⛽ Gasolina</span><span class="gas-rep"><input class="entrada num" id="gr-in" inputmode="numeric" placeholder="$0" value="' + (m.gas || '') + '">' +
        '<button class="chip" id="gr-b" onclick="guardarGasRep(' + d + ',\'' + q + '\')">Guardar</button></span></div>';
   if (m.sinDesglose) h += '<div class="tenue" style="margin-top:4px">' + dinero(m.sinDesglose) + ' en pagos mixtos sin desglose (edita la venta para poner cuánto fue de cada uno).</div>';
-  if (m.entrega >= 0) h += '<div class="entrega"><span>Te entrega<small>efectivo − comisiones − gasolina</small></span><b>' + dinero(m.entrega) + '</b></div>';
-  else h += '<div class="entrega debes"><span>Tú le pagas<small>el efectivo no alcanzó</small></span><b>' + dinero(-m.entrega) + '</b></div>';
+  if (m.entrega >= 0) h += '<div class="queda"><span style="font-size:15px;font-weight:700">Te entrega</span><b>' + dinero(m.entrega) + '</b></div>';
+  else h += '<div class="queda debes"><span style="font-size:15px;font-weight:700">Tú le pagas</span><b>' + dinero(-m.entrega) + '</b></div>';
   return h;
 }
 
