@@ -657,23 +657,6 @@ function pintarHoy() {
 
   h += '<h2>Corte del repartidor</h2><div class="caja" id="corte-caja">' + corteHtml(hoy) + '</div>';
   if (dv.ventas.length && !dv.cerrado) h += '<button class="btn" style="margin-top:10px" onclick="abrirCierre(' + hoy + ')">Cerrar mi día</button>';
-  var a = avisos();
-  h += '<h2>Pendientes</h2>';
-  h += a.length ? a.map(function (x) {
-    return '<button class="aviso-item" onclick="' + x.fn + '"><span class="punto" style="background:' + x.color + '"></span><span class="txt">' + x.txt + '</span>' + svg('flecha') + '</button>';
-  }).join('') : '<div class="caja vacio">Todo al día. Nada pendiente.</div>';
-
-  // Actividad de hoy
-  var act = D.actividad.dias[hoy - 1] || { vals:[] }, metasAct = [metaDia(2), metaDia(3), metaDia(4), null, null];
-  h += '<h2>Actividad de hoy</h2><div class="caja" id="act-hoy">';
-  D.actividad.campos.forEach(function (campo, i) {
-    var val = act.vals[i], m = metasAct[i];
-    h += '<div class="act' + (m && val >= m ? ' ok' : '') + '"><div class="nombre">' + esc(campo.replace(/^\S+\s/, '')) + (m ? '<div class="meta">Meta ' + m + '</div>' : '') + '</div>' +
-         '<div class="paso"><button aria-label="Menos" onclick="paso(' + i + ',-1)">−</button><input class="num" inputmode="numeric" id="act-' + i + '" value="' + (val === null || val === undefined ? '' : val) + '" placeholder="0" oninput="actCambio()"><button aria-label="Más" onclick="paso(' + i + ',1)">+</button></div></div>';
-  });
-  h += '<button class="btn" id="act-guardar" style="display:none;margin-top:12px" onclick="guardarAct()">Guardar actividad</button></div>';
-
-  h += tarjetaProgreso();
   $('v-hoy').innerHTML = h;
 }
 function paso(i, delta) {
@@ -1030,8 +1013,25 @@ function cerrarDiaCal(desde) {
 })();
 // ===== Pendientes (11 dic): sección nueva, falta que él diga qué lleva =====
 function pintarPendientes() {
-  $('v-pendientes').innerHTML = cabeza('Pendientes', 'Lo que tienes por hacer') +
-    '<div class="caja vacio">Aquí van a ir tus pendientes.<br><span class="tenue">Dime qué quieres que salga y lo armo.</span></div>';
+  // 11 dic: aquí se pasaron Pendientes, Actividad de hoy y Progreso del periodo (antes estaban en Hoy)
+  var h = cabeza('Pendientes', esc(etiqueta(D.hoy)) + ' · lo que tienes por hacer');
+  var a = avisos();
+  h += a.length ? a.map(function (x) {
+    return '<button class="aviso-item" onclick="' + x.fn + '"><span class="punto" style="background:' + x.color + '"></span><span class="txt">' + x.txt + '</span>' + svg('flecha') + '</button>';
+  }).join('') : '<div class="caja vacio">Todo al día. Nada pendiente.</div>';
+
+  // Actividad de hoy
+  var act = D.actividad.dias[D.hoy - 1] || { vals:[] }, metasAct = [metaDia(2), metaDia(3), metaDia(4), null, null];
+  h += '<h2>Actividad de hoy</h2><div class="caja" id="act-hoy">';
+  D.actividad.campos.forEach(function (campo, i) {
+    var val = act.vals[i], m = metasAct[i];
+    h += '<div class="act' + (m && val >= m ? ' ok' : '') + '"><div class="nombre">' + esc(campo.replace(/^\S+\s/, '')) + (m ? '<div class="meta">Meta ' + m + '</div>' : '') + '</div>' +
+         '<div class="paso"><button aria-label="Menos" onclick="paso(' + i + ',-1)">−</button><input class="num" inputmode="numeric" id="act-' + i + '" value="' + (val === null || val === undefined ? '' : val) + '" placeholder="0" oninput="actCambio()"><button aria-label="Más" onclick="paso(' + i + ',1)">+</button></div></div>';
+  });
+  h += '<button class="btn" id="act-guardar" style="display:none;margin-top:12px" onclick="guardarAct()">Guardar actividad</button></div>';
+
+  h += tarjetaProgreso();
+  $('v-pendientes').innerHTML = h;
 }
 function cerrarDiaConfirm(d) {
   var dv = diaVentas(d);
