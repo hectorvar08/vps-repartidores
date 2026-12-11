@@ -100,7 +100,7 @@ var API = (function () {
       var iso = isoDe(M.y, M.m, d);
       ventas.push({ etiqueta: etiqueta(iso), fila: d, cerrado: !!(diasInfo[iso] && diasInfo[iso].cerrado), libres: 0,
         ventas: ventasMes.filter(function (v) { return v.dia === iso; }).map(function (v) {
-          return { fila: v.id, modelo: v.modelo, sabor: v.sabor, precio: num(v.precio), costo: num(v.costo), comision: num(v.comision),
+          return { fila: v.id, hora: v.hora || '', modelo: v.modelo, sabor: v.sabor, precio: num(v.precio), costo: num(v.costo), comision: num(v.comision),
                    ganancia: num(v.ganancia), pago: v.pago || '', quien: v.quien || '', origen: v.origen || '', cliente: v.cliente || '',
                    efectivo: num(v.efectivo), transferencia: num(v.transferencia) };
         }) });
