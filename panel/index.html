@@ -318,7 +318,7 @@
   .login form { width:100%; max-width:360px; display:flex; flex-direction:column; gap:10px; margin-top:8px; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="api.js?v=4"></script>
+<script src="api.js?v=5"></script>
 <script src="../menu/menu.js?v=2"></script>
 <script>MenuVPS.base = '../menu/';</script>
 
@@ -603,7 +603,13 @@ function pintarHoy() {
   h += '<div class="mes-gan"><div class="arriba"><span class="suave" style="font-size:14px">Ganancia del mes</span><span class="tenue">Meta ' + dinero(META_GAN_MES) + '</span></div>' +
        '<div class="cifra">' + dinero(ganMes) + '</div>' +
        '<div class="linea"><div class="tubo"><i style="width:' + (pm * 100) + '%"></i></div><div class="bola">' + Math.max(0, Math.floor(ganMes / META_GAN_MES * 100)) + '%</div></div>' +
-       '<div class="tenue" style="margin-top:6px">' + (ganMes >= META_GAN_MES ? '¡Llegaste a tu meta del mes!' : 'Te faltan ' + dinero(META_GAN_MES - ganMes)) + (gasMes ? ' · ya le quité ' + dinero(gasMes) + ' de gasolina' : '') + '</div></div>';
+       '<div class="tenue" style="margin-top:6px">' + (ganMes >= META_GAN_MES ? '¡Llegaste a tu meta del mes!' : 'Te faltan ' + dinero(META_GAN_MES - ganMes)) + '</div>';
+  // Ventas del mes contra su meta (11 dic): misma barra, debajo de la ganancia
+  var META_VEN_MES = D.metaVentasMes || 500, venMes = D.dias.reduce(function (s, x) { return s + (Number(x && x.ventas) || 0); }, 0), pv = Math.max(0, Math.min(1, venMes / META_VEN_MES));
+  h += '<div class="arriba" style="margin-top:16px"><span class="suave" style="font-size:14px">Ventas del mes</span><span class="tenue">Meta ' + META_VEN_MES + '</span></div>' +
+       '<div class="cifra">' + venMes + '</div>' +
+       '<div class="linea"><div class="tubo"><i style="width:' + (pv * 100) + '%"></i></div><div class="bola">' + Math.floor(venMes / META_VEN_MES * 100) + '%</div></div>' +
+       '<div class="tenue" style="margin-top:6px">' + (venMes >= META_VEN_MES ? '¡Llegaste a tu meta del mes!' : 'Te faltan ' + (META_VEN_MES - venMes) + ' ventas') + '</div></div>';
   h += '<div class="heroe"><div class="anillo"><svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="' + R + '" stroke="var(--capa2)" stroke-width="12" fill="none"/>' +
        '<circle cx="66" cy="66" r="' + R + '" stroke="' + colorMeta(p) + '" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="' + C + '" stroke-dashoffset="' + (C * (1 - p)) + '" style="transition:stroke-dashoffset .6s"/></svg>' +
        '<div class="centro"><b>' + ventas + '</b><span>de ' + metaV + ' ventas</span></div></div>' +

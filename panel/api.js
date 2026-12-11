@@ -88,7 +88,8 @@ var API = (function () {
     var pedidos = R.mayoreo.map(function (p) {
       var it = itemsDe[p.id] || [], pz = 0, tot = 0, cos = 0;
       it.forEach(function (i) { var c = (num(i.costo) !== null ? Number(i.costo) : costoModelo[txt(i.modelo).toLowerCase()] || 0) * i.piezas; pz += i.piezas; tot += Number(i.total) || 0; cos += c; i._costoTot = c; });
-      return { p: p, items: it, piezas: pz, total: tot, costo: cos, ganancia: tot - cos, restock: cos + extraMay * pz };
+      var com = Number(p.comision) || 0;  // 11 dic: comisión del mayoreo (si lo entregó un repartidor)
+      return { p: p, items: it, piezas: pz, total: tot, costo: cos, comision: com, ganancia: tot - cos - com, restock: cos + extraMay * pz };
     });
 
     // ----- Ventas del mes, por día -----
@@ -318,7 +319,7 @@ var API = (function () {
                      mano: R.progreso.map(function (x) { return { f: x.fecha, seg: num(x.seguidores), vis: num(x.vistas), cli: num(x.clientes), cliApp: num(x.clientes_app) }; }) };
 
     return {
-      hoy: M.hoy, mes: MESES[M.m - 1] + ' ' + M.y, ventas: ventas, dias: dias,
+      hoy: M.hoy, mes: MESES[M.m - 1] + ' ' + M.y, ventas: ventas, dias: dias, metaVentasMes: Number(mm.ventas) || 500,
       actividad: { campos: campos, dias: actDias }, metas: metasOut,
       stock: { modelos: modelos, hayConteo: R.sabores.some(function (s) { return s.conteo !== null; }), metaStock: escObj, restockDisp: restockDisp, piezas: piezasTot, valor: valorTot },
       perdidas: perdidas, repartidores: repartidores, mayoreo: mayoreo,
