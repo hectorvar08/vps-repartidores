@@ -72,25 +72,25 @@
     background:repeating-linear-gradient(135deg, rgba(255,255,255,.16) 0 3px, transparent 3px 7px), linear-gradient(90deg, #C22A63, #D93A76 60%, #EE7FA6); }
   .mes-gan .bola { flex:none; padding:2px 9px; border-radius:20px; color:#fff; font-weight:800; font-size:12px; background:var(--pitaya); }
   .venta .mod { display:block; font-weight:700; padding:0; background:none; border:0; box-shadow:none; border-radius:0; text-align:left; font-size:16px; }
-  /* Calendario de Ventas (11 dic): como calendario de pared */
-  .cal-hoja { position:relative; margin-top:30px; background:var(--capa); border-radius:var(--r-grande); box-shadow:var(--sombra); }
-  .cal-hoja::before, .cal-hoja::after { content:''; position:absolute; top:-12px; width:12px; height:30px; border-radius:7px; background:var(--capa); border:3px solid var(--pitaya); box-shadow:0 2px 6px rgba(30,33,50,.12); z-index:1; }
-  .cal-hoja::before { left:24%; } .cal-hoja::after { right:24%; }
-  .cal-mes { font-family:Sora, sans-serif; font-size:19px; font-weight:700; color:#fff; text-align:center; background:linear-gradient(180deg, #E04A84, var(--pitaya)); border-radius:var(--r-grande) var(--r-grande) 0 0; padding:20px 12px 14px; }
-  .cal-cuerpo { padding:12px 12px 12px; }
-  .cal-sem, .cal { display:grid; grid-template-columns:repeat(7, 1fr); }
-  .cal-sem span { text-align:center; font-size:12px; font-weight:700; color:var(--suave); padding-bottom:6px; }
-  .cal { border-top:1px solid var(--linea); border-left:1px solid var(--linea); }
-  .cal > * { border-right:1px solid var(--linea); border-bottom:1px solid var(--linea); min-height:62px; }
-  .cal-dia { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; padding:6px 2px 6px; gap:2px; transition:transform .15s ease, background .15s; }
-  .cal-dia:active, .cal-dia.tocado { background:var(--pitaya-suave); }
-  .cal-dia b { font-family:Sora, sans-serif; font-size:15px; line-height:1.1; }
-  .cal-dia .cv { font-size:12px; color:var(--suave); font-weight:700; line-height:1.2; margin-top:auto; }
-  .cal-dia .cal-barra { display:block; width:70%; height:4px; border-radius:4px; background:var(--capa2); overflow:hidden; }
-  .cal-dia .cal-barra i { display:block; height:100%; border-radius:4px; }
-  .cal-dia.hoy b { color:#fff; background:var(--pitaya); border-radius:50%; width:26px; height:26px; display:grid; place-content:center; }
-  .cal-dia.fut b { color:var(--tenue); font-weight:500; }
-  .cal-vacio { background:var(--capa2); opacity:.5; }
+  /* Calendario de Ventas (11 dic): filas de 5 y la última de 6, anillo de ventas por día */
+  .cal-hoja { margin-top:16px; background:var(--capa); border-radius:var(--r-grande); box-shadow:var(--sombra); padding:16px 14px 14px; }
+  .cal-tit { display:flex; align-items:baseline; gap:8px; padding:0 4px 12px; }
+  .cal-tit b { font-family:Sora, sans-serif; font-size:22px; font-weight:700; letter-spacing:-.02em; }
+  .cal-tit span { font-family:Sora, sans-serif; font-size:22px; font-weight:400; color:var(--tenue); }
+  .cal { display:grid; grid-template-columns:repeat(30, 1fr); gap:7px; }
+  .cal-dia { display:flex; flex-direction:column; align-items:center; gap:2px; padding:9px 0 10px; border-radius:16px; background:var(--capa2); transition:transform .18s cubic-bezier(.2,.8,.2,1), background .18s; }
+  .cal-dia:active, .cal-dia.tocado { transform:scale(.93); }
+  .cal-dia small { font-size:10px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--suave); }
+  .cal-dia b { font-family:Sora, sans-serif; font-size:17px; font-weight:700; line-height:1.15; }
+  .cal-anillo { position:relative; width:34px; height:34px; margin-top:3px; }
+  .cal-anillo svg { width:100%; height:100%; display:block; }
+  .cal-anillo .fondo { stroke:rgba(30,33,50,.08); }
+  .cal-anillo em { position:absolute; inset:0; display:grid; place-content:center; font-style:normal; font-family:Sora, sans-serif; font-size:12px; font-weight:700; }
+  .cal-dia.hoy { background:linear-gradient(160deg, #E4528B, var(--pitaya)); box-shadow:0 8px 20px rgba(217,58,118,.30); }
+  .cal-dia.hoy small, .cal-dia.hoy b, .cal-dia.hoy em { color:#fff; }
+  .cal-dia.hoy .cal-anillo .fondo { stroke:rgba(255,255,255,.3); }
+  .cal-dia.fut { background:transparent; box-shadow:inset 0 0 0 1px var(--linea); }
+  .cal-dia.fut small, .cal-dia.fut b { color:var(--tenue); font-weight:500; }
   .zoom-capa { position:fixed; inset:0; z-index:30; overflow:hidden; background:var(--noche); will-change:transform, opacity; pointer-events:none; }
   #v-ventas { will-change:auto; }
   .atras-cal { width:38px; height:38px; border-radius:50%; display:grid; place-content:center; background:var(--capa); box-shadow:var(--sombra); flex:none; }
@@ -928,21 +928,19 @@ function calHtml() {
   var h = cabeza('Ventas', esc(D.mes));
   h += '<div class="resumen-dia"><div><small>Ventas</small><b>' + entero(t.v) + '</b></div><div><small>Ganancia</small><b>' + dinero(t.g) + '</b></div><div><small>Neto</small><b>' + dinero(t.g - t.gas) + '</b></div></div>';
   h += '<div class="resumen-dia" style="margin-top:8px;grid-template-columns:repeat(2,1fr)"><div><small>Gasolina</small><b>' + dinero(t.gas) + '</b></div><div><small>Restock</small><b>' + dinero(t.r) + '</b></div></div>';
-  // Calendario de pared: mes, días de la semana (D L M M J V S) y cada día en su columna
-  var metaV = metaDia(0) || 15, SEM = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
-  var ini = Math.max(0, SEM.indexOf(corto(D.dias[0].etiqueta).d));
-  h += '<div class="cal-hoja"><div class="cal-mes">' + esc(D.mes.charAt(0).toUpperCase() + D.mes.slice(1)) + '</div><div class="cal-cuerpo">';
-  h += '<div class="cal-sem">' + ['D','L','M','M','J','V','S'].map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div><div class="cal">';
-  for (var b = 0; b < ini; b++) h += '<span class="cal-vacio"></span>';
+  // Calendario (11 dic): filas de 5 y la última de 6; cada día con su anillo de ventas contra la meta
+  var metaV = metaDia(0) || 15, n = D.dias.length, ult = n - 25, RA = 13, CA = 2 * Math.PI * RA;
+  var mes = D.mes.replace(/\s*\d+$/, ''), anio = (D.mes.match(/\d+$/) || [''])[0];
+  h += '<div class="cal-hoja"><div class="cal-tit"><b>' + esc(mes.charAt(0).toUpperCase() + mes.slice(1)) + '</b><span>' + esc(anio) + '</span></div><div class="cal">';
   D.dias.forEach(function (c) {
-    var fut = c.d > D.hoy, p = Math.max(0, Math.min(1, c.ventas / metaV));
-    h += '<button class="cal-dia' + (c.d === D.hoy ? ' hoy' : '') + (fut ? ' fut' : '') + '" id="cal-' + c.d + '"' + (fut ? ' disabled' : ' onclick="abrirDiaCal(' + c.d + ')"') + '>' +
-         '<b>' + c.d + '</b>' + (fut ? '' : '<span class="cv">' + c.ventas + '</span><i class="cal-barra"><i style="width:' + (p * 100) + '%;background:' + colorMeta(p) + '"></i></i>') + '</button>';
+    var k = corto(c.etiqueta), fut = c.d > D.hoy, p = Math.max(0, Math.min(1, c.ventas / metaV)), hoy = c.d === D.hoy;
+    var span = c.d > 25 && ult > 0 ? Math.round(30 / ult) : 6;
+    var anillo = fut ? '' : '<span class="cal-anillo"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="' + RA + '" fill="none" stroke-width="3" class="fondo"/>' +
+      '<circle cx="16" cy="16" r="' + RA + '" fill="none" stroke-width="3" stroke-linecap="round" stroke="' + (hoy ? '#fff' : colorMeta(p)) + '" stroke-dasharray="' + CA + '" stroke-dashoffset="' + (CA * (1 - p)) + '" transform="rotate(-90 16 16)"/></svg><em>' + c.ventas + '</em></span>';
+    h += '<button class="cal-dia' + (hoy ? ' hoy' : '') + (fut ? ' fut' : '') + '" id="cal-' + c.d + '" style="grid-column:span ' + span + '"' + (fut ? ' disabled' : ' onclick="abrirDiaCal(' + c.d + ')"') + '>' +
+         '<small>' + esc(k.d) + '</small><b>' + esc(('0' + c.d).slice(-2)) + '</b>' + anillo + '</button>';
   });
-  var resto = (7 - (ini + D.dias.length) % 7) % 7;
-  for (var b2 = 0; b2 < resto; b2++) h += '<span class="cal-vacio"></span>';
   h += '</div></div>';
-  h += '</div>';
   return h;
 }
 function pintarVentas() {
