@@ -645,13 +645,6 @@ function pintarHoy() {
   h += '<button class="btn" id="act-guardar" style="display:none;margin-top:12px" onclick="guardarAct()">Guardar actividad</button></div>';
 
   h += tarjetaProgreso();
-  // Mes
-  h += '<h2>' + esc(D.mes.replace(/\s*\d+$/, '')) + ' hasta hoy</h2>';
-  D.metas.mes.slice(0, 2).forEach(function (m) {
-    var esDinero = /ganancia/i.test(m.meta);
-    h += '<div class="caja"><div class="fila"><span>' + esc(m.meta.replace(/^\S+\s/, '')) + '</span><span class="num"><b>' + (esDinero ? dinero(m.llevo) : entero(m.llevo)) + '</b> <span class="tenue">de ' + (esDinero ? dinero(m.objetivo) : entero(m.objetivo)) + '</span></span></div>' +
-         '<div class="barra pitaya"><i style="width:' + (pct(m.avance) * 100) + '%"></i></div><div class="tenue" style="margin-top:8px">' + esc(m.estado) + (m.porDia && m.porDia !== '—' ? ' · Necesitas ' + esc(m.porDia) + ' por día' : '') + '</div></div>';
-  });
   $('v-hoy').innerHTML = h;
 }
 function paso(i, delta) {
