@@ -62,7 +62,7 @@
       return MAN;
     },
     // estados: [{ m: modelo, s: sabor, r: true si va rayado }] (solo sabores que hay en algún lado).
-    // Regresa [{ modelo, blob (jpg), url, archivo }] en el orden de los menús. Modelos sin sabores no salen.
+    // Regresa [{ modelo, blob (jpg), url, archivo }] en el orden de los menús. Modelos sin sabores, o con todos rayados, no salen.
     armar: function (estados) {
       var B = MenuVPS.base;
       return MenuVPS.manifiesto().then(function (man) {
@@ -71,6 +71,8 @@
         return Promise.all(man.models.map(function (m) {
           var vis = m.sabores.filter(function (f) { return (low(m.modelo) + '|' + low(f.sabor)) in raya; });
           if (!vis.length) return null;
+          // 11 dic: si TODOS sus sabores van rayados (el repartidor no trae nada de ese modelo), el menú no sale.
+          if (vis.every(function (f) { return raya[low(m.modelo) + '|' + low(f.sabor)]; })) return null;
           var q = man.v ? '?v=' + man.v : '';
           var srcs = [B + m.dir + '/base.jpg' + q, B + m.dir + '/sabores.png' + q].concat(vis.map(function (f) { return B + m.dir + '/' + f.img + q; }));
           return Promise.all(srcs.map(img)).then(function (ims) {
