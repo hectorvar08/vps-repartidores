@@ -456,6 +456,43 @@
   .mk-pubs-chat button.sel { border-color:var(--pitaya); background:var(--pitaya-suave); }
   .mk-pubs-chat img, .mk-pubs-chat .sinf { width:100%; aspect-ratio:1/1; object-fit:cover; border-radius:7px; display:block; background:var(--capa2); margin-bottom:3px; }
   .mk-pubs-chat span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  /* 13 dic, v2: igual a Marketplace (sus capturas) */
+  .mk-cab { display:flex; align-items:center; justify-content:space-between; margin:8px 0 12px; }
+  .mk-cab h1 { margin:0; font-size:30px; font-weight:800; letter-spacing:-.5px; }
+  .mk-chips { display:flex; gap:8px; overflow-x:auto; margin:0 -16px 16px; padding:0 16px 2px; scrollbar-width:none; }
+  .mk-chips::-webkit-scrollbar { display:none; }
+  .mk-chips button { position:relative; flex:none; min-height:40px; padding:8px 16px; border-radius:20px; background:#E4E6EB; font-weight:700; font-size:15px; color:var(--texto); }
+  .mk-chips button.sel { background:var(--pitaya-suave); color:var(--pitaya); }
+  .mk-chips .pto { position:absolute; right:6px; top:4px; width:8px; height:8px; border-radius:50%; background:var(--pitaya); }
+  .mk-bandeja { margin:0 -16px; background:var(--capa); }
+  .mk-bandeja .mk-chat { display:flex; align-items:center; gap:10px; width:100%; text-align:left; padding:8px 14px 8px 6px; min-height:86px; border:none; }
+  .mk-bandeja .mk-chat > .pto { flex:none; width:9px; height:9px; border-radius:50%; background:transparent; }
+  .mk-bandeja .mk-chat.nuevo > .pto { background:var(--pitaya); }
+  .mk-bandeja .mk-foto, .mk-top .mk-foto { width:64px; height:64px; border-radius:50%; background:#fff; box-shadow:0 0 0 1px var(--linea); }
+  .mk-bandeja .mk-foto img, .mk-top .mk-foto img { width:64px; height:64px; border-radius:50%; object-fit:cover; }
+  .mk-foto img.prod { object-fit:contain; padding:4px; background:#fff; }
+  .mk-bandeja .mk-foto .ini, .mk-top .mk-foto .ini { width:64px; height:64px; border-radius:50%; background:var(--capa2); }
+  .mk-bandeja .mk-foto .punto { right:0; bottom:0; }
+  .mk-bandeja .tit { font-size:17px; font-weight:500; color:var(--texto); }
+  .mk-bandeja .ult { font-size:15px; color:var(--tenue); margin-top:2px; }
+  .mk-bandeja .nuevo .tit { font-weight:800; }
+  .mk-bandeja .nuevo .ult { font-weight:700; color:var(--texto); }
+  .mk-bandeja .cuando { font-size:14px; color:var(--tenue); align-self:flex-start; margin-top:14px; }
+  .mk-bandeja .nuevo .cuando { color:var(--pitaya); font-weight:600; }
+  .mk-h { font-size:21px; font-weight:800; margin:18px 0 10px; }
+  .mk-tjs { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .mk-tj { text-align:left; background:var(--capa); border:1.5px solid #D5D8E1; border-radius:14px; padding:12px 14px; min-height:96px; color:var(--texto); }
+  .mk-tj:disabled { opacity:1; cursor:default; }
+  .mk-tj .n { display:flex; justify-content:space-between; align-items:flex-start; font-size:32px; font-weight:800; line-height:1.1; }
+  .mk-tj .n svg { width:28px; height:28px; stroke:var(--texto); }
+  .mk-tj b { display:block; font-size:15px; font-weight:700; margin-top:4px; line-height:1.25; }
+  .mk-tj small { display:block; color:var(--tenue); font-size:14px; margin-top:2px; }
+  .mk-feed { margin:0 -16px; gap:3px; background:var(--capa); }
+  .mk-feed .mk-celda { background:var(--capa); }
+  .mk-celda .img { border-radius:0; }
+  .mk-celda .tag { background:#fff; color:var(--texto); font-weight:600; border-radius:6px; padding:2px 8px; font-size:13px; }
+  .mk-celda .pr { font-size:16px; padding:6px 10px 0; -webkit-line-clamp:1; white-space:nowrap; text-overflow:ellipsis; display:block; }
+  .mk-celda .vi { padding:0 10px 10px; }
 </style>
 </head>
 <body>
@@ -2579,38 +2616,77 @@ function mkGuardar(c, cambios) {
 }
 function mkFoto(c) {
   var pb = c.pub_id ? mkPubDe(c.pub_id) : null, f = pb && pb.foto ? pb.foto : fotoModelo(pb ? pb.modelo : c.publicacion);
-  return '<div class="mk-foto">' + (f ? '<img src="' + f + '" alt="">' : '<div class="ini">' + esc(String(c.nombre || '?').charAt(0).toUpperCase()) + '</div>') +
+  return '<div class="mk-foto">' + (f ? '<img src="' + f + '" alt=""' + (pb && pb.foto ? '' : ' class="prod"') + '>' : '<div class="ini">' + esc(String(c.nombre || '?').charAt(0).toUpperCase()) + '</div>') +
     (c.estado === 'abierto' ? '<i class="punto" style="background:' + mkRiesgo(c).color + '"></i>' : '') + '</div>';
+}
+// Hora como en Marketplace: hoy "6:23 pm", ayer, o la fecha
+function mkHora(iso) {
+  var d = new Date(iso), hoy = new Date(), ay = new Date(Date.now() - 86400000);
+  function mismo(a, b) { return a.toDateString() === b.toDateString(); }
+  if (mismo(d, hoy)) { var h = d.getHours(), m = d.getMinutes(); return (h % 12 || 12) + ':' + ('0' + m).slice(-2) + ' ' + (h < 12 ? 'am' : 'pm'); }
+  if (mismo(d, ay)) return 'ayer';
+  return d.getDate() + ' ' + ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][d.getMonth()];
 }
 function pintarMarket() {
   if (!MK.cargado) mkCargar();
   if (V.mk) { pintarMkChat(); return; }
   if (V.mkp) { pintarMkPub(); return; }
-  var secs = '<div class="mk-secs">' + [['chats','Chats'],['pubs','Publicaciones']].map(function (x) { return '<button class="' + (MK.sec === x[0] ? 'sel' : '') + '" onclick="MK.sec=\'' + x[0] + '\';pintar()">' + x[1] + '</button>'; }).join('') + '</div>';
-  if (MK.sec === 'pubs') {
-    var na = MK.pubs.filter(function (p) { return p.estado === 'activa'; }).length;
-    $('v-market').innerHTML = cabeza('Marketplace', na + (na === 1 ? ' publicación activa' : ' publicaciones activas')) + secs + pintarPubs() + '<div style="height:90px"></div>';
-    return;
-  }
-  var cuenta = { abierto:0, vendido:0, cayo:0 };
-  MK.chats.forEach(function (c) { cuenta[c.estado] = (cuenta[c.estado] || 0) + 1; });
-  var lista = MK.chats.filter(function (c) { return c.estado === MK.filtro; });
-  var h = cabeza('Marketplace', cuenta.abierto + (cuenta.abierto === 1 ? ' chat abierto' : ' chats abiertos')) + secs;
-  h += '<div class="mk-filtros">' + [['abierto','Abiertos'],['vendido','Vendidos'],['cayo','Se cayeron']].map(function (f) {
-    return '<button class="' + (MK.filtro === f[0] ? 'sel' : '') + '" onclick="MK.filtro=\'' + f[0] + '\';pintarMarket()">' + f[1] + (cuenta[f[0]] ? ' · ' + cuenta[f[0]] : '') + '</button>';
+  var abiertos = MK.chats.filter(function (c) { return c.estado === 'abierto'; });
+  var nAct = MK.pubs.filter(function (p) { return p.estado === 'activa'; }).length;
+  var h = '<div class="mk-cab"><h1>Marketplace</h1><button class="refrescar" aria-label="Actualizar" onclick="MK.cargado=false;mkCargar();refrescar(true)">' + svg('refrescar') + '</button></div>';
+  h += '<div class="mk-chips" data-sin-deslizar>' + [['resumen','Resumen'],['chats','Bandeja de entrada'],['pubs','Tus publicaciones']].map(function (x) {
+    return '<button class="' + (MK.sec === x[0] ? 'sel' : '') + '" onclick="MK.sec=\'' + x[0] + '\';pintar();window.scrollTo(0,0)">' + x[1] + (x[0] === 'chats' && abiertos.length ? '<i class="pto"></i>' : '') + '</button>';
   }).join('') + '</div>';
-  if (!lista.length) {
-    h += '<div class="mk-vacio">' + (!MK.cargado && !MK.chats.length ? 'Cargando chats…' : MK.filtro === 'abierto' ? 'Sin chats abiertos.<br>Toca <b>+ Nuevo chat</b> cuando alguien te escriba.' : 'Nada por aquí todavía.') + '</div>';
-  } else {
-    h += '<div class="mk-lista">' + lista.map(function (c) {
-      var ult = c.notas && c.notas.length ? c.notas[c.notas.length - 1].txt : c.estado === 'abierto' ? mkRiesgo(c).t + ' · ' + mkRiesgo(c).n + ' de ' + MK_CHECKS.length + ' palomitas' : c.estado === 'vendido' ? 'Vendido' : 'Se cayó' + (c.motivo ? ': ' + c.motivo : '');
-      return '<button class="mk-chat" onclick="abrirMkChat(' + c.id + ')">' + mkFoto(c) +
-        '<div class="crece"><div class="tit">' + esc(c.nombre) + (c.publicacion ? ' <span>· ' + esc(c.publicacion) + '</span>' : '') + '</div><div class="ult">' + esc(ult) + '</div></div>' +
-        '<div class="cuando">' + mkHace(c.actualizado) + '</div></button>';
-    }).join('') + '</div>';
+  if (MK.sec === 'pubs') h += pintarPubs();
+  else if (MK.sec === 'resumen') h += pintarMkResumen(abiertos, nAct);
+  else h += pintarBandeja();
+  $('v-market').innerHTML = h + '<div style="height:96px"></div>';
+}
+// Bandeja de entrada: como la lista de chats de Marketplace
+function pintarBandeja() {
+  if (!MK.chats.length) return '<div class="mk-vacio">' + (MK.cargado ? 'Sin chats todavía.<br>Toca <b>+ Nuevo chat</b> cuando alguien te escriba.' : 'Cargando chats…') + '</div>';
+  var orden = MK.chats.slice().sort(function (a, b) {
+    return (b.estado === 'abierto') - (a.estado === 'abierto') || new Date(b.actualizado) - new Date(a.actualizado);
+  });
+  return '<div class="mk-bandeja">' + orden.map(function (c) {
+    var ab = c.estado === 'abierto', r = mkRiesgo(c), pb = c.pub_id ? mkPubDe(c.pub_id) : null, pub = pb ? pb.titulo : c.publicacion;
+    var ult = c.notas && c.notas.length ? c.notas[c.notas.length - 1].txt : '';
+    var sub = ab ? (ult ? esc(ult) : '<span style="color:' + r.color + '">' + r.t + '</span> · ' + r.n + ' de ' + MK_CHECKS.length + ' palomitas')
+                 : c.estado === 'vendido' ? 'Vendido ✓' + (ult ? ' · ' + esc(ult) : '') : 'Se cayó' + (c.motivo ? ' · ' + esc(c.motivo) : '');
+    return '<button class="mk-chat' + (ab ? ' nuevo' : '') + '" onclick="abrirMkChat(' + c.id + ')"><i class="pto"></i>' + mkFoto(c) +
+      '<div class="crece"><div class="tit">' + esc(c.nombre) + (pub ? ' · ' + esc(pub) : '') + '</div><div class="ult">' + sub + '</div></div>' +
+      '<div class="cuando">' + mkHora(c.actualizado) + '</div></button>';
+  }).join('') + '</div>';
+}
+// Resumen y rendimiento, como la pantalla Vender de Marketplace
+function pintarMkResumen(abiertos, nAct) {
+  var hoy = API.hoyIso(), hace7 = new Date(Date.now() - 7 * 86400000);
+  var renovar = MK.pubs.filter(function (p) { var e = mkPubStats(p).edad; return p.estado === 'activa' && e >= 7 && e <= 10; }).length;
+  var vistas7 = 0; MK.pubs.forEach(function (p) { Object.keys(p.vistas || {}).forEach(function (k) { if (mkDiasEntre(k, hoy) <= 6) vistas7 += Number(p.vistas[k]) || 0; }); });
+  var nuevos7 = MK.chats.filter(function (c) { return new Date(c.creado) >= hace7; }).length;
+  var vend7 = MK.chats.filter(function (c) { return c.estado === 'vendido' && new Date(c.actualizado) >= hace7; }).length;
+  var cerr = MK.chats.filter(function (c) { return c.estado !== 'abierto'; }), vend = cerr.filter(function (c) { return c.estado === 'vendido'; }).length;
+  var ultimo = abiertos.length ? abiertos.slice().sort(function (a, b) { return new Date(b.actualizado) - new Date(a.actualizado); })[0] : null;
+  function tarjeta(n, t, s, ico, fn) {
+    return '<button class="mk-tj" ' + (fn ? 'onclick="' + fn + '"' : 'disabled') + '><div class="n">' + n + (ico ? '<span>' + ico + '</span>' : '') + '</div><b>' + t + '</b>' + (s ? '<small>' + s + '</small>' : '') + '</button>';
   }
-  h += '<div style="height:90px"></div>';
-  $('v-market').innerHTML = h;
+  var IC_CHAT = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4 19.5l1.4-4.6A7.5 7.5 0 1 1 20 11.5z"/></svg>';
+  var IC_TAG = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/></svg>';
+  var IC_UP = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16.5v-9M8 11l4-4 4 4"/></svg>';
+  var h = '<button class="mk-nueva" onclick="abrirNuevaPub()"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Nueva publicación</button>';
+  h += '<h3 class="mk-h">Resumen</h3><div class="mk-tjs">' +
+    tarjeta(abiertos.length, 'Chats para responder', ultimo ? 'hace ' + mkHace(ultimo.actualizado).replace('ahorita', 'un momento') : '', IC_CHAT, 'MK.sec=\'chats\';pintar()') +
+    tarjeta(nAct, 'Publicaciones activas', nAct > 30 ? 'Pasas el tope de 30' : '', IC_TAG, 'MK.sec=\'pubs\';pintar()') +
+    tarjeta(renovar, 'Publicaciones para renovar', 'De 7 a 10 días', IC_UP, 'MK.sec=\'pubs\';pintar()') + '</div>';
+  h += '<h3 class="mk-h">Rendimiento</h3><div class="mk-tjs">' +
+    tarjeta(entero(vistas7), 'Vistas en publicaciones', 'Últimos 7 días') +
+    tarjeta(nuevos7, 'Chats nuevos', 'Últimos 7 días') +
+    tarjeta(vend7, 'Ventas de Marketplace', 'Últimos 7 días') +
+    tarjeta(cerr.length ? Math.round(vend / cerr.length * 100) + '%' : '—', 'Chats que compran', vend + ' de ' + cerr.length + ' cerrados') + '</div>';
+  var pega = mkLoQuePega(), bor = mkParaBorrar();
+  if (pega.length || bor.length) h += '<div class="mk-pega" style="margin-top:14px"><h4>Lo que te pega más</h4>' + pega.map(function (x) { return '<div class="l"><span>' + x[0] + '</span><div>' + x[1] + '</div></div>'; }).join('') +
+    (bor.length ? '<div class="l"><span>Borrar</span><div>' + (nAct > 30 ? 'Tienes ' + nAct + ' activas (tope 30). ' : '') + 'Las que menos vistas al día llevan: ' + bor.map(function (p) { return '<b>' + esc(p.titulo) + '</b> (' + Math.round(mkPubStats(p).alDia) + ')'; }).join(' y ') + '.</div></div>' : '') + '</div>';
+  return h;
 }
 function abrirMkChat(id) { V.scrolls.market = window.scrollY; V.mk = id; pintar(); window.scrollTo(0, 0); }
 function cerrarMkChat() { V.mk = null; pintar(); window.scrollTo(0, V.scrolls.market || 0); }
@@ -2618,8 +2694,8 @@ var CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-li
 function pintarMkChat() {
   var c = mkChat(V.mk); if (!c) { V.mk = null; pintarMarket(); return; }
   var r = mkRiesgo(c), tel = String(c.telefono || '').replace(/\D/g, '');
-  var h = '<button class="volver" onclick="cerrarMkChat()">' + svg('atras') + 'Chats</button>';
-  h += '<div class="mk-top">' + mkFoto(c) + '<div class="crece"><h2>' + esc(c.nombre) + '</h2><small>' + esc(c.publicacion || 'Sin publicación') + ' · desde ' + mkHace(c.creado) + '</small></div>' +
+  var h = '<button class="volver" onclick="cerrarMkChat()">' + svg('atras') + 'Bandeja de entrada</button>';
+  h += '<div class="mk-top">' + mkFoto(c) + '<div class="crece"><h2>' + esc(c.nombre) + '</h2><small>' + esc((c.pub_id && mkPubDe(c.pub_id) ? mkPubDe(c.pub_id).titulo : c.publicacion) || 'Sin publicación') + ' · desde ' + mkHace(c.creado) + '</small></div>' +
     '<button class="tenue" style="min-height:44px;padding:0 4px;font-weight:700" onclick="editarMkChat()">Editar</button></div>';
   if (c.estado !== 'abierto') h += '<div class="pill ' + (c.estado === 'vendido' ? 'agua' : 'rojo') + '" style="margin-bottom:12px">' + (c.estado === 'vendido' ? 'Vendido' : 'Se cayó' + (c.motivo ? ': ' + esc(c.motivo) : '')) + '</div>';
   h += '<div class="mk-riesgo" style="background:' + r.color + '"><div class="t">' + r.t + '</div><div class="s">' + r.s + '</div><div class="rayas">' +
@@ -2720,24 +2796,19 @@ function mkLoQuePega() {
 }
 function pintarPubs() {
   var act = MK.pubs.filter(function (p) { return p.estado === 'activa'; }), borr = MK.pubs.filter(function (p) { return p.estado === 'borrada'; });
-  var bor = mkParaBorrar(), idsBor = bor.map(function (p) { return p.id; });
+  var idsBor = mkParaBorrar().map(function (p) { return p.id; });
   var h = '<button class="mk-nueva" onclick="abrirNuevaPub()"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Nueva publicación</button>';
-  var pega = mkLoQuePega();
-  if (pega.length || bor.length) {
-    h += '<div class="mk-pega"><h4>Lo que te pega más</h4>' + pega.map(function (x) { return '<div class="l"><span>' + x[0] + '</span><div>' + x[1] + '</div></div>'; }).join('') +
-      (bor.length ? '<div class="l"><span>Borrar</span><div>' + (act.length > 30 ? 'Tienes ' + act.length + ' activas (tope 30). ' : '') + 'Las que menos vistas al día llevan: ' + bor.map(function (p) { return '<b>' + esc(p.titulo) + '</b> (' + Math.round(mkPubStats(p).alDia) + ')'; }).join(' y ') + '.</div></div>' : '') +
-      (!pega.length ? '<div class="l"><span>Datos</span><div class="tenue">Ve sumando las vistas de cada día; con 2 o más modelos u horas te digo cuál pega más.</div></div>' : '') + '</div>';
-  }
   if (!MK.pubs.length) h += '<div class="mk-vacio">' + (MK.cargado ? 'Aún no tienes publicaciones.<br>Toca <b>Nueva publicación</b> y pon la foto, título y descripción que subiste.' : 'Cargando…') + '</div>';
   function celda(p) {
     var s = mkPubStats(p), tag = '';
-    if (p.estado === 'activa' && idsBor.indexOf(p.id) >= 0) tag = '<span class="tag" style="background:var(--rojo)">Menos vistas</span>';
-    else if (p.estado === 'activa' && s.edad >= 7 && s.edad <= 10) tag = '<span class="tag" style="background:var(--ambar)">Renovar</span>';
+    if (p.estado === 'activa' && idsBor.indexOf(p.id) >= 0) tag = '<span class="tag" style="color:var(--rojo)">Menos vistas</span>';
+    else if (p.estado === 'activa' && s.edad >= 7 && s.edad <= 10) tag = '<span class="tag" style="color:var(--ambar)">Renovar</span>';
+    else if (p.estado === 'activa' && s.edad <= 1) tag = '<span class="tag">Recién publicado</span>';
     return '<button class="mk-celda' + (p.estado === 'borrada' ? ' borrada' : '') + '" onclick="abrirMkPub(' + p.id + ')"><div class="img">' + (p.foto ? '<img src="' + p.foto + '" alt="" loading="lazy">' : (fotoModelo(p.modelo) ? '<img src="' + fotoModelo(p.modelo) + '" alt="" style="object-fit:contain;background:#fff">' : '')) + tag + '</div>' +
-      '<div class="pr">' + (p.precio ? '<b>$' + entero(p.precio) + '</b> · ' : '') + esc(p.titulo) + '</div><div class="vi">' + entero(s.total) + ' vistas · ' + (s.edad <= 0 ? 'hoy' : s.edad === 1 ? 'ayer' : 'hace ' + s.edad + ' d') + '</div></button>';
+      '<div class="pr">' + (p.precio ? '$' + entero(p.precio) + ' · ' : '') + esc(p.titulo) + '</div><div class="vi">' + entero(s.total) + ' vistas · ' + (s.edad <= 0 ? 'hoy' : s.edad === 1 ? 'ayer' : 'hace ' + s.edad + ' d') + '</div></button>';
   }
   if (act.length) h += '<div class="mk-feed">' + act.map(celda).join('') + '</div>';
-  if (borr.length) h += '<h3 class="tenue" style="font-size:15px;margin:24px 0 10px">Ya borradas de Marketplace · ' + borr.length + '</h3><div class="mk-feed">' + borr.map(celda).join('') + '</div>';
+  if (borr.length) h += '<h3 class="mk-h">Ya borradas de Marketplace · ' + borr.length + '</h3><div class="mk-feed">' + borr.map(celda).join('') + '</div>';
   return h;
 }
 function abrirMkPub(id) { V.scrolls.market = window.scrollY; V.mkp = id; pintar(); window.scrollTo(0, 0); }
