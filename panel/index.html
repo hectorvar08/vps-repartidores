@@ -493,6 +493,37 @@
   .mk-celda .tag { background:#fff; color:var(--texto); font-weight:600; border-radius:6px; padding:2px 8px; font-size:13px; }
   .mk-celda .pr { font-size:16px; padding:6px 10px 0; -webkit-line-clamp:1; white-space:nowrap; text-overflow:ellipsis; display:block; }
   .mk-celda .vi { padding:0 10px 10px; }
+  .mk-ver { margin:-16px -16px calc(-1 * (var(--nav) + var(--abajo) + 90px)); background:var(--capa); min-height:100vh; padding-bottom:calc(var(--nav) + var(--abajo) + 110px); }
+  .mk-ver-cab { position:sticky; top:0; z-index:3; display:flex; align-items:center; justify-content:space-between; padding:calc(8px + env(safe-area-inset-top, 0px)) 8px 8px; background:var(--capa); }
+  .mk-ver-cab b { font-size:18px; font-weight:800; }
+  .mk-ver-cab button { width:44px; height:44px; display:grid; place-items:center; }
+  .mk-ver-cab svg { width:26px; height:26px; stroke:var(--texto); }
+  .mk-ver-foto { aspect-ratio:4/3; background:#000; }
+  .mk-ver-foto img { width:100%; height:100%; object-fit:cover; display:block; }
+  .mk-ver-foto img.prod { object-fit:contain; background:#fff; }
+  .mk-ver-tit { text-align:center; font-size:26px; font-weight:800; line-height:1.2; padding:16px 16px 2px; }
+  .mk-ver-sub { text-align:center; font-size:14px; font-weight:700; color:var(--tenue); letter-spacing:.3px; margin-bottom:14px; padding:0 16px; }
+  .mk-ver > .btn { width:calc(100% - 28px); margin:0 14px; min-height:48px; border-radius:10px; }
+  .mk-ver > .btn + .btn { margin-top:8px; }
+  .mk-ver-acc { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; padding:18px 10px 16px; border-bottom:1px solid var(--linea); margin:0 14px; }
+  .mk-ver-acc button { display:flex; flex-direction:column; align-items:center; gap:8px; font-weight:700; font-size:15px; line-height:1.25; text-align:center; }
+  .mk-ver-acc span { width:56px; height:56px; border-radius:50%; background:#E4E6EB; display:grid; place-items:center; }
+  .mk-ver-acc svg { width:24px; height:24px; stroke:var(--texto); stroke-width:2.3; }
+  .mk-ver-sec { margin:0 14px; padding:16px 0; border-bottom:1px solid var(--linea); }
+  .mk-ver-sec:last-child { border-bottom:none; }
+  .mk-ver-h { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; font-size:22px; font-weight:800; margin-bottom:8px; }
+  .mk-ver-h small { width:100%; font-size:15px; font-weight:500; color:var(--tenue); }
+  .mk-ver-h button { font-size:17px; font-weight:600; color:var(--pitaya); }
+  .mk-ver-st { display:flex; align-items:center; gap:14px; padding:9px 0; font-size:17px; }
+  .mk-ver-st svg { flex:none; width:26px; height:26px; stroke:var(--texto); }
+  .mk-ver-st b { font-weight:800; }
+  .mk-ver-chat { display:flex; align-items:flex-start; gap:12px; width:100%; text-align:left; padding:8px 0; }
+  .mk-ver-chat .av { flex:none; width:52px; height:52px; border-radius:50%; display:grid; place-items:center; color:#fff; font-weight:800; font-size:20px; }
+  .mk-ver-chat .crece { display:flex; flex-direction:column; min-width:0; }
+  .mk-ver-chat b { font-size:17px; font-weight:600; }
+  .mk-ver-chat span span { color:var(--tenue); font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mk-ver-chat small { color:var(--tenue); font-size:13px; }
+  .mk-ver-desc { margin:0 0 10px; white-space:pre-wrap; font-size:16px; color:var(--suave); }
 </style>
 </head>
 <body>
@@ -659,7 +690,7 @@ V.scrolls = {};
 function idxTab(t) { for (var i = 0; i < TABS.length; i++) if (TABS[i][0] === t) return i; return 0; }
 function irTab(t, sub) {
   V.scrolls[V.tab] = window.scrollY;
-  V.tab = t; V.sub = sub || null; V.mk = null; V.mkp = null; V.conteo = false; V.maleta = null; V.malModo = null; V.malSel = {};
+  V.tab = t; V.sub = sub || null; V.mk = null; V.mkp = null; V.mkVolver = null; V.conteo = false; V.maleta = null; V.malModo = null; V.malSel = {};
   pintar(); window.scrollTo(0, 0);
 }
 // Tocar una pestaña de abajo: si ya estás en ella sube hasta arriba; si no, regresa a donde ibas (como Instagram).
@@ -766,7 +797,7 @@ function moverBurbuja(i, sinEstirar) {
       colocar(-dir * s.W, true); moverBurbuja(s.i + dir);
       setTimeout(function () {
         V.scrolls[V.tab] = window.scrollY;
-        V.tab = TABS[s.i + dir][0]; V.sub = null; V.mk = null; V.mkp = null; V.conteo = false; V.maleta = null; V.malModo = null; V.malSel = {};
+        V.tab = TABS[s.i + dir][0]; V.sub = null; V.mk = null; V.mkp = null; V.mkVolver = null; V.conteo = false; V.maleta = null; V.malModo = null; V.malSel = {};
         limpiar(s); pintar(); window.scrollTo(0, dest.y); OCUP = false;
       }, 320);
     } else {
@@ -2689,7 +2720,7 @@ function pintarMkResumen(abiertos, nAct) {
   return h;
 }
 function abrirMkChat(id) { V.scrolls.market = window.scrollY; V.mk = id; pintar(); window.scrollTo(0, 0); }
-function cerrarMkChat() { V.mk = null; pintar(); window.scrollTo(0, V.scrolls.market || 0); }
+function cerrarMkChat() { V.mk = null; if (V.mkVolver) { V.mkp = V.mkVolver; V.mkVolver = null; pintar(); window.scrollTo(0, 0); return; } pintar(); window.scrollTo(0, V.scrolls.market || 0); }
 var CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 function pintarMkChat() {
   var c = mkChat(V.mk); if (!c) { V.mk = null; pintarMarket(); return; }
@@ -2811,26 +2842,68 @@ function pintarPubs() {
   if (borr.length) h += '<h3 class="mk-h">Ya borradas de Marketplace · ' + borr.length + '</h3><div class="mk-feed">' + borr.map(celda).join('') + '</div>';
   return h;
 }
-function abrirMkPub(id) { V.scrolls.market = window.scrollY; V.mkp = id; pintar(); window.scrollTo(0, 0); }
+function abrirMkPub(id) { V.scrolls.market = window.scrollY; V.mkp = id; V.mkTodos = false; pintar(); window.scrollTo(0, 0); }
 function cerrarMkPub() { V.mkp = null; pintar(); window.scrollTo(0, V.scrolls.market || 0); }
+// Ver publicación: igual a la de Marketplace (sus capturas del 13 dic)
+var IC_MK = {
+  lapiz:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',
+  bote:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  mas:'<circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/>',
+  ojo:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  sube:'<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  chat:'<path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4 19.5l1.4-4.6A7.5 7.5 0 1 1 20 11.5z"/>',
+  bolsa:'<path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/>'
+};
+function icMk(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + IC_MK[n] + '</svg>'; }
 function pintarMkPub() {
-  var p = mkPubDe(V.mkp); if (!p) { V.mkp = null; pintarMarket(); return; }
-  var s = mkPubStats(p), hoy = API.hoyIso();
-  var h = '<button class="volver" onclick="cerrarMkPub()">' + svg('atras') + 'Publicaciones</button>';
-  h += '<div class="mk-pub-foto">' + (p.foto ? '<img src="' + p.foto + '" alt="">' : fotoModelo(p.modelo) ? '<img src="' + fotoModelo(p.modelo) + '" alt="" style="background:#fff">' : '') + '</div>';
-  h += '<h2 class="mk-pub-tit">' + esc(p.titulo) + '</h2>' + (p.precio ? '<div class="mk-pub-pre">$' + entero(p.precio) + '</div>' : '') +
-    '<div class="mk-pub-sub">Publicado ' + (s.edad <= 0 ? 'hoy' : s.edad === 1 ? 'ayer' : 'hace ' + s.edad + ' días') + ' en Mexicali' + (p.hora ? ' · ' + esc(p.hora) : '') + (p.estado === 'borrada' ? ' · <b style="color:var(--rojo)">Borrada</b>' : '') + '</div>';
-  h += '<div class="mk-stats"><div><b>' + entero(s.total) + '</b><small>Vistas</small></div><div><b>' + entero(s.alDia) + '</b><small>Al día</small></div><div><b>' + s.chats + '</b><small>Chats</small></div><div><b>' + s.ventas + '</b><small>Ventas</small></div></div>';
-  if (p.estado === 'activa') h += '<div class="mk-sumar"><b>Vistas de hoy</b> <span class="tenue">· llevas ' + entero((p.vistas || {})[hoy] || 0) + '</span><div class="fila"><input class="entrada" id="mk-vis" type="number" inputmode="numeric" placeholder="¿Cuántas se sumaron?"><button onclick="mkSumarVistas()">Sumar</button></div>';
-  else h += '<div class="mk-sumar">';
+  var p = mkPubDe(V.mkp); if (!p) { if (!MK.cargado) { $('v-market').innerHTML = '<div class="mk-vacio">Cargando…</div>'; return; } V.mkp = null; pintarMarket(); return; }
+  var s = mkPubStats(p), hoy = API.hoyIso(), vis7 = 0;
+  Object.keys(p.vistas || {}).forEach(function (k) { if (mkDiasEntre(k, hoy) <= 6) vis7 += Number(p.vistas[k]) || 0; });
+  var chats = MK.chats.filter(function (c) { return c.pub_id === p.id; }).sort(function (a, b) { return new Date(b.actualizado) - new Date(a.actualizado); });
+  var h = '<div class="mk-ver">';
+  h += '<div class="mk-ver-cab"><button aria-label="Atrás" onclick="cerrarMkPub()">' + svg('atras') + '</button><b>Ver publicación</b><button aria-label="Más" onclick="mkMasPub()">' + icMk('mas') + '</button></div>';
+  h += '<div class="mk-ver-foto">' + (p.foto ? '<img src="' + p.foto + '" alt="">' : fotoModelo(p.modelo) ? '<img src="' + fotoModelo(p.modelo) + '" alt="" class="prod">' : '') + '</div>';
+  h += '<div class="mk-ver-tit">' + esc(p.titulo) + '</div><div class="mk-ver-sub">' + (p.precio ? '$' + entero(p.precio) + ' · ' : '') + (p.estado === 'activa' ? 'DISPONIBLE' : '<span style="color:var(--rojo)">BORRADA</span>') + ' · MEXICALI, BC</div>';
+  if (p.estado === 'activa') h += '<button class="btn" onclick="mkHojaVistas()">Sumar vistas de hoy</button>';
+  h += '<button class="btn sec" onclick="mkCopiarPub()">Copiar título y descripción</button>';
+  h += '<div class="mk-ver-acc"><button onclick="editarMkPub()"><span>' + icMk('lapiz') + '</span>Editar publicación</button>' +
+    (p.estado === 'activa' ? '<button onclick="mkEliminarPub()"><span>' + icMk('bote') + '</span>Eliminar publicación</button>' : '<button onclick="mkPubEstado(\'activa\')"><span>' + icMk('sube') + '</span>Sigue activa</button>') +
+    '<button onclick="mkMasPub()"><span>' + icMk('mas') + '</span>Más</button></div>';
+  h += '<div class="mk-ver-sec"><div class="mk-ver-h">Estadísticas<small>Publicada ' + (s.edad <= 0 ? 'hoy' : s.edad === 1 ? 'ayer' : 'hace ' + s.edad + ' días') + (p.hora ? ' · ' + esc(p.hora) : '') + '</small></div>' +
+    '<div class="mk-ver-st">' + icMk('ojo') + '<span><b>' + entero(vis7) + '</b> vistas en los últimos 7 días</span></div>' +
+    '<div class="mk-ver-st">' + icMk('sube') + '<span><b>' + entero(s.total) + '</b> vistas en total · ' + entero(s.alDia) + ' al día</span></div>' +
+    '<div class="mk-ver-st">' + icMk('chat') + '<span><b>' + s.chats + '</b> ' + (s.chats === 1 ? 'chat' : 'chats') + '</span></div>' +
+    '<div class="mk-ver-st">' + icMk('bolsa') + '<span><b>' + s.ventas + '</b> ' + (s.ventas === 1 ? 'venta' : 'ventas') + '</span></div>';
   var ds = Object.keys(p.vistas || {}).sort().reverse(), mx = Math.max.apply(null, ds.map(function (k) { return p.vistas[k]; }).concat([1]));
-  h += (ds.length ? '<div class="mk-dias">' + ds.map(function (k) { return '<button class="mk-dia" onclick="mkEditarDia(\'' + k + '\')"><span>' + mkFecha(k) + '</span><i style="width:' + (p.vistas[k] / mx * 100 * .7) + '%"></i><b>' + entero(p.vistas[k]) + '</b></button>'; }).join('') + '</div>' : '<div class="tenue" style="font-size:14px;margin-top:8px">Todavía sin vistas anotadas.</div>') + '</div>';
-  h += '<div class="mk-desc"><h4>Descripción</h4><p>' + (p.descripcion ? esc(p.descripcion) : '<span class="tenue">Sin descripción</span>') + '</p></div>';
-  h += '<div class="mk-desc"><h4>Detalles</h4><div class="det-fila"><span>Modelo</span><b>' + esc(p.modelo || '—') + '</b></div><div class="det-fila"><span>Publicada</span><b>' + mkFecha(p.publicada) + '</b></div></div>';
-  h += '<button class="btn sec" onclick="editarMkPub()">Editar</button>';
-  h += p.estado === 'activa' ? '<button class="btn sec" onclick="mkPubEstado(\'borrada\')">Ya la borré de Marketplace</button>' : '<button class="btn sec" onclick="mkPubEstado(\'activa\')">Sigue activa</button>';
-  h += '<button class="btn peligro" onclick="mkBorrarPub()">Eliminar de la app</button><div style="height:90px"></div>';
+  if (ds.length) h += '<div class="mk-dias">' + ds.map(function (k) { return '<button class="mk-dia" onclick="mkEditarDia(\'' + k + '\')"><span>' + mkFecha(k) + '</span><i style="width:' + (p.vistas[k] / mx * 100 * .7) + '%"></i><b>' + entero(p.vistas[k]) + '</b></button>'; }).join('') + '</div>';
+  h += '</div>';
+  h += '<div class="mk-ver-sec"><div class="mk-ver-h">Chats' + (chats.length > 3 ? '<button onclick="mkVerTodos()">Ver todo</button>' : '') + '</div>' +
+    (chats.length ? (V.mkTodos ? chats : chats.slice(0, 3)).map(function (c) {
+      var ult = c.notas && c.notas.length ? c.notas[c.notas.length - 1].txt : c.estado === 'abierto' ? mkRiesgo(c).t : c.motivo || '';
+      return '<button class="mk-ver-chat" onclick="V.mkVolver=' + p.id + ';V.mkp=null;abrirMkChat(' + c.id + ')"><span class="av" style="background:' + (c.estado === 'abierto' ? mkRiesgo(c).color : 'var(--capa2)') + '">' + esc(String(c.nombre).charAt(0).toUpperCase()) + '</span><span class="crece"><b>' + esc(c.nombre) + '</b>' + (ult ? '<span>' + esc(ult) + '</span>' : '') + '<small>' + (c.estado === 'abierto' ? 'En seguimiento' : c.estado === 'vendido' ? 'Vendido' : 'Se cayó') + '</small></span></button>';
+    }).join('') : '<div class="tenue" style="font-size:15px">Nadie te ha escrito de esta todavía. Al crear un chat elige esta publicación.</div>') + '</div>';
+  h += '<div class="mk-ver-sec"><div class="mk-ver-h">Descripción</div><p class="mk-ver-desc">' + (p.descripcion ? esc(p.descripcion) : '<span class="tenue">Sin descripción</span>') + '</p>' +
+    '<div class="det-fila"><span>Modelo</span><b>' + esc(p.modelo || '—') + '</b></div><div class="det-fila"><span>Publicada</span><b>' + mkFecha(p.publicada) + '</b></div></div>';
+  h += '</div>';
   $('v-market').innerHTML = h;
+}
+function mkVerTodos() { V.mkTodos = true; pintarMkPub(); }
+function mkHojaVistas() {
+  var p = mkPubDe(V.mkp);
+  abrirHoja('<h3>Vistas de hoy</h3><p class="tenue" style="margin:4px 0 0">Llevas ' + entero((p.vistas || {})[API.hoyIso()] || 0) + ' hoy. ¿Cuántas se sumaron?</p><div class="campo"><input class="entrada" id="mk-vis" type="number" inputmode="numeric" placeholder="0" onkeydown="if(event.key===\'Enter\')mkSumarVistas()"></div><div style="margin-top:16px"><button class="btn" onclick="mkSumarVistas()">Sumar</button></div>');
+  setTimeout(function () { var x = $('mk-vis'); if (x) x.focus(); }, 300);
+}
+function mkCopiarPub() {
+  var p = mkPubDe(V.mkp), t = p.titulo + (p.precio ? '\n$' + p.precio : '') + (p.descripcion ? '\n\n' + p.descripcion : '');
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Copiado'); }, function () { toast('No se pudo copiar', false); });
+}
+function mkEliminarPub() {
+  abrirHoja('<h3>¿Ya la eliminaste de Marketplace?</h3><p class="tenue">Se pasa a "Ya borradas" y sus vistas siguen contando para lo que te pega más.</p><button class="btn" style="background:var(--rojo)" onclick="cerrarHoja();mkPubEstado(\'borrada\')">Sí, ya la eliminé</button><button class="btn sec" onclick="cerrarHoja()">Cancelar</button>');
+}
+function mkMasPub() {
+  var p = mkPubDe(V.mkp);
+  abrirHoja('<h3>Más</h3><div style="margin-top:14px">' + (p.estado === 'borrada' ? '<button class="btn sec" onclick="cerrarHoja();mkPubEstado(\'activa\')">Sigue activa en Marketplace</button>' : '') +
+    '<button class="btn sec" onclick="cerrarHoja();mkCopiarPub()">Copiar título y descripción</button><button class="btn peligro" onclick="mkBorrarPub()">Quitar de la app (se pierden sus vistas)</button></div>');
 }
 function mkGuardarPub(p, cambios) {
   Object.keys(cambios).forEach(function (k) { p[k] = cambios[k]; });
@@ -2840,7 +2913,7 @@ function mkGuardarPub(p, cambios) {
 function mkSumarVistas() {
   var n = Math.round(Number($('mk-vis').value)); if (!n) { toast('Pon cuántas vistas', false); return; }
   var p = mkPubDe(V.mkp), hoy = API.hoyIso(), v = Object.assign({}, p.vistas || {}); v[hoy] = Math.max(0, (Number(v[hoy]) || 0) + n);
-  mkGuardarPub(p, { vistas:v }); toast('+' + n + ' vistas'); pintarMkPub();
+  cerrarHoja(); mkGuardarPub(p, { vistas:v }); toast('+' + n + ' vistas'); pintarMkPub();
 }
 function mkEditarDia(k) {
   var p = mkPubDe(V.mkp);
