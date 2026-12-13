@@ -299,7 +299,8 @@ var API = (function () {
     R.modelos.forEach(function (m) { if (Number(m.precio) > 0) precios[m.nombre] = Number(m.precio); });
     var nombresRep = R.repartidores.filter(function (x) { return x.activo; }).map(function (x) { return x.nombre; });
     var config = { precios: precios, repartidores: nombresRep, quien: (L.quien_extra || ['Héctor']).concat(nombresRep),
-                   pagos: L.pagos || ['Efectivo', 'Transferencia', MIXTO], mixto: MIXTO, origenes: ori };
+                   pagos: L.pagos || ['Efectivo', 'Transferencia', MIXTO], mixto: MIXTO, origenes: ori,
+                   preciosMayoreo: A.precios_mayoreo || null };   // 13 dic: precio por pieza de mayoreo por modelo (menú de mayoreo)
 
     // ----- Garantías -----
     var garantias = R.garantias.map(function (g) {
@@ -448,6 +449,12 @@ var API = (function () {
       if (x) gr[quien] = x; else delete gr[quien];
       var total = (Number(fila.gasolina) || 0) - antes + x;
       await upsertDia(iso, { gas_rep: gr, gasolina: total || (fila.gasolina === null || fila.gasolina === undefined ? null : 0) }); return cargar();
+    },
+    // 13 dic: precios de mayoreo por modelo { modelo: precio } (0 o vacío = el menú sale sin precio)
+    preciosMayoreo: async function (precios) {
+      var o = {};
+      Object.keys(precios || {}).forEach(function (k) { var v = redondo(precios[k]); if (v >= 0 && txt(k)) o[txt(k)] = v; });
+      await guardarAjuste('precios_mayoreo', o); return cargar();
     },
     guardarActividad: async function (d, valores) { await upsertDia(fechaDia(d), { actividad: actividadObj(valores) }); return cargar(); },
     guardarMeta: async function (celda, valor) {
