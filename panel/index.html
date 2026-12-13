@@ -214,11 +214,11 @@
 
   /* Navegación estilo Instagram: barra flotante de vidrio con burbuja que se desliza (9 dic) */
   nav { position:fixed; left:0; right:0; bottom:max(10px, calc(var(--abajo) - 8px)); z-index:6; pointer-events:none; }
-  nav .tabs { pointer-events:auto; position:relative; width:min(calc(100% - 36px), 430px); margin:0 auto; height:62px; padding:0 5px; border-radius:31px; display:grid; grid-template-columns:repeat(5,1fr);
+  nav .tabs { pointer-events:auto; position:relative; width:min(calc(100% - 36px), 430px); margin:0 auto; height:62px; padding:0 5px; border-radius:31px; display:grid; grid-template-columns:repeat(6,1fr);
     background:rgba(255,255,255,.68); backdrop-filter:blur(22px) saturate(180%); -webkit-backdrop-filter:blur(22px) saturate(180%);
     border:1px solid rgba(255,255,255,.75); box-shadow:0 10px 30px rgba(30,33,50,.14), 0 1px 3px rgba(30,33,50,.08), inset 0 1px 0 rgba(255,255,255,.9);
     touch-action:none; -webkit-user-select:none; user-select:none; --i:0; }
-  nav .burbuja { position:absolute; top:5px; bottom:5px; left:5px; width:calc((100% - 10px) / 5); transform:translateX(calc(var(--i) * 100%)); transition:transform .5s cubic-bezier(.3,1.35,.45,1); pointer-events:none; }
+  nav .burbuja { position:absolute; top:5px; bottom:5px; left:5px; width:calc((100% - 10px) / 6); transform:translateX(calc(var(--i) * 100%)); transition:transform .5s cubic-bezier(.3,1.35,.45,1); pointer-events:none; }
   nav .burbuja i { position:absolute; inset:0 3px; border-radius:26px; background:var(--pitaya-suave); box-shadow:inset 0 0 0 1px rgba(217,58,118,.08); transition:transform .25s cubic-bezier(.3,1.4,.5,1), background .2s; }
   nav .tabs.arrastra .burbuja { transition:none; }
   nav .tabs.presionado .burbuja i { transform:scale(1.14, 1.1); background:rgba(217,58,118,.16); box-shadow:inset 0 0 0 1px rgba(255,255,255,.7), 0 6px 18px rgba(217,58,118,.18); }
@@ -354,6 +354,198 @@
   .cargando-total .rueda { width:36px; height:36px; border-radius:50%; border:3px solid var(--capa2); border-top-color:var(--pitaya); animation:gira .8s linear infinite; margin:0 auto; }
 
   @media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; } }
+  /* Marketplace (13 dic): chats como los de Marketplace + revisión de confianza */
+  .mk-filtros { display:flex; gap:8px; margin:0 0 14px; }
+  .mk-filtros button { min-height:38px; padding:6px 14px; border-radius:20px; background:var(--capa2); font-weight:700; font-size:14px; }
+  .mk-filtros button.sel { background:var(--texto); color:#fff; }
+  .mk-lista { background:var(--capa); border-radius:var(--r); box-shadow:var(--sombra); overflow:hidden; }
+  .mk-chat { display:flex; align-items:center; gap:12px; width:100%; text-align:left; padding:10px 14px; min-height:76px; border-top:1px solid var(--linea); }
+  .mk-chat:first-child { border-top:none; }
+  .mk-chat:active { background:var(--capa2); }
+  .mk-foto { position:relative; flex:none; width:56px; height:56px; border-radius:12px; background:var(--capa2); overflow:visible; }
+  .mk-foto img { width:56px; height:56px; object-fit:cover; border-radius:12px; display:block; }
+  .mk-foto .ini { width:56px; height:56px; display:grid; place-items:center; font-weight:800; font-size:20px; color:var(--suave); }
+  .mk-foto .punto { position:absolute; right:-3px; bottom:-3px; width:16px; height:16px; border-radius:50%; border:3px solid var(--capa); }
+  .mk-chat .crece { flex:1; min-width:0; }
+  .mk-chat .tit { font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mk-chat .tit span { font-weight:600; color:var(--suave); }
+  .mk-chat .ult { font-size:14px; color:var(--tenue); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mk-chat .cuando { flex:none; font-size:12px; color:var(--tenue); align-self:flex-start; margin-top:4px; }
+  .mk-vacio { text-align:center; color:var(--suave); padding:40px 20px; }
+  .mk-top { display:flex; align-items:center; gap:12px; margin:4px 0 14px; }
+  .mk-top .crece { flex:1; min-width:0; }
+  .mk-top h2 { margin:0; color:var(--texto); font-size:20px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mk-top small { color:var(--suave); font-size:14px; }
+  .mk-riesgo { border-radius:var(--r); padding:16px; color:#fff; margin-bottom:12px; }
+  .mk-riesgo .t { font-family:Sora, sans-serif; font-size:22px; font-weight:700; line-height:1.2; }
+  .mk-riesgo .s { font-size:14px; opacity:.92; margin-top:2px; }
+  .mk-riesgo .rayas { display:flex; gap:5px; margin-top:12px; }
+  .mk-riesgo .rayas i { flex:1; height:7px; border-radius:4px; background:rgba(255,255,255,.32); }
+  .mk-riesgo .rayas i.si { background:#fff; }
+  .mk-checks { background:var(--capa); border-radius:var(--r); box-shadow:var(--sombra); overflow:hidden; margin-bottom:12px; }
+  .mk-check { display:flex; align-items:center; gap:12px; width:100%; text-align:left; padding:12px 14px; min-height:62px; border-top:1px solid var(--linea); }
+  .mk-check:first-child { border-top:none; }
+  .mk-check .palo { flex:none; width:30px; height:30px; border-radius:50%; border:2px solid #CDD0DC; display:grid; place-items:center; transition:transform .2s cubic-bezier(.3,1.5,.5,1), background .15s; }
+  .mk-check.si .palo { background:var(--agua); border-color:var(--agua); transform:scale(1.06); }
+  .mk-check .palo svg { display:block; margin:0; position:static; width:18px; height:18px; stroke:#fff; opacity:0; }
+  .mk-check.si .palo svg { opacity:1; }
+  .mk-check b { display:block; }
+  .mk-check small { color:var(--suave); font-size:13px; }
+  .mk-num { display:flex; gap:8px; padding:0 14px 12px; }
+  .mk-num .entrada { min-height:44px; font-size:16px; }
+  .mk-num a { flex:none; display:grid; place-items:center; padding:0 14px; border-radius:12px; background:#25D366; color:#fff; font-weight:800; text-decoration:none; font-size:14px; }
+  .mk-notas { background:var(--capa); border-radius:var(--r); box-shadow:var(--sombra); padding:12px; margin-bottom:12px; }
+  .mk-notas .vacio { color:var(--tenue); font-size:14px; text-align:center; padding:8px 0; }
+  .mk-burbuja { margin:6px 0 6px auto; max-width:82%; width:fit-content; background:var(--pitaya); color:#fff; padding:8px 12px; border-radius:18px 18px 4px 18px; font-size:15px; }
+  .mk-burbuja small { display:block; font-size:11px; opacity:.8; text-align:right; margin-top:2px; }
+  .mk-escribe { display:flex; gap:8px; margin-top:10px; }
+  .mk-escribe .entrada { min-height:44px; border-radius:22px; font-size:16px; }
+  .mk-escribe button { flex:none; width:44px; height:44px; border-radius:50%; background:var(--pitaya); display:grid; place-items:center; }
+  .mk-escribe svg { width:20px; height:20px; stroke:#fff; }
+  .mk-fin { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+  .mk-fin button { min-height:50px; border-radius:14px; font-weight:800; }
+  .mk-fin .v { background:var(--agua); color:#fff; }
+  .mk-fin .c { background:var(--capa2); color:var(--texto); }
+  .mk-secs { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:4px; border-radius:14px; background:var(--capa2); margin:0 0 14px; }
+  .mk-secs button { min-height:40px; border-radius:11px; font-weight:800; font-size:15px; color:var(--suave); }
+  .mk-secs button.sel { background:var(--capa); color:var(--texto); box-shadow:var(--sombra); }
+  .mk-nueva { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:48px; border-radius:14px; background:var(--pitaya); color:#fff; font-weight:800; margin-bottom:14px; }
+  .mk-nueva svg { width:20px; height:20px; stroke:#fff; }
+  .mk-feed { display:grid; grid-template-columns:1fr 1fr; gap:14px 8px; }
+  .mk-celda { text-align:left; min-width:0; }
+  .mk-celda .img { position:relative; aspect-ratio:1/1; border-radius:8px; overflow:hidden; background:var(--capa2); }
+  .mk-celda .img img { width:100%; height:100%; object-fit:cover; display:block; }
+  .mk-celda .tag { position:absolute; left:6px; top:6px; padding:3px 8px; border-radius:8px; font-size:12px; font-weight:800; color:#fff; }
+  .mk-celda .pr { margin-top:6px; font-size:15px; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .mk-celda .pr b { font-weight:800; }
+  .mk-celda .vi { font-size:13px; color:var(--tenue); margin-top:2px; }
+  .mk-celda.borrada { opacity:.5; }
+  .mk-pega { background:var(--capa); border-radius:var(--r); box-shadow:var(--sombra); padding:14px 16px; margin-bottom:14px; }
+  .mk-pega h4 { margin:0 0 6px; font-family:'Playfair Display', Georgia, serif; font-style:italic; font-weight:600; font-size:20px; }
+  .mk-pega .l { display:flex; gap:10px; padding:8px 0; border-top:1px solid var(--linea); font-size:15px; }
+  .mk-pega .l:first-of-type { border-top:none; }
+  .mk-pega .l span { flex:none; width:58px; color:var(--tenue); font-size:13px; font-weight:700; padding-top:2px; }
+  .mk-pub-foto { margin:0 -16px 14px; aspect-ratio:1/1; background:#000; }
+  .mk-pub-foto img { width:100%; height:100%; object-fit:contain; display:block; }
+  .mk-pub-tit { color:var(--texto); font-size:22px; font-weight:800; line-height:1.25; margin:0; }
+  .mk-pub-pre { font-size:18px; font-weight:700; margin-top:4px; }
+  .mk-pub-sub { color:var(--tenue); font-size:14px; margin-top:4px; }
+  .mk-stats { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin:14px 0; }
+  .mk-stats div { background:var(--capa); border-radius:12px; box-shadow:var(--sombra); padding:10px 6px; text-align:center; }
+  .mk-stats b { display:block; font-family:Sora, sans-serif; font-size:19px; }
+  .mk-stats small { font-size:12px; color:var(--suave); }
+  .mk-sumar { background:var(--capa); border-radius:var(--r); box-shadow:var(--sombra); padding:14px; margin-bottom:14px; }
+  .mk-sumar .fila { display:flex; gap:8px; margin-top:8px; }
+  .mk-sumar .fila .entrada { min-height:46px; }
+  .mk-sumar .fila button { flex:none; min-height:46px; padding:0 18px; border-radius:12px; background:var(--pitaya); color:#fff; font-weight:800; }
+  .mk-dias { margin-top:10px; }
+  .mk-dia { display:flex; align-items:center; gap:10px; width:100%; padding:6px 0; font-size:14px; text-align:left; }
+  .mk-dia span { flex:none; width:64px; color:var(--suave); }
+  .mk-dia i { height:10px; border-radius:5px; background:var(--pitaya); min-width:3px; }
+  .mk-dia b { flex:none; font-family:Sora, sans-serif; font-size:13px; }
+  .mk-desc { background:var(--capa); border-radius:var(--r); box-shadow:var(--sombra); padding:14px 16px; margin-bottom:14px; }
+  .mk-desc h4 { margin:0 0 6px; font-size:17px; }
+  .mk-desc p { margin:0; white-space:pre-wrap; color:var(--suave); }
+  .campo > label.mk-subir-foto { display:grid; place-items:center; height:150px; margin:0; width:100%; border-radius:14px; border:2px dashed #CDD0DC; background:var(--capa2); color:var(--suave); font-weight:700; overflow:hidden; position:relative; }
+  .campo > label.mk-subir-foto.con { height:auto; aspect-ratio:1/1; }
+  .mk-subir-foto img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .mk-subir-foto input { position:absolute; inset:0; opacity:0; }
+  textarea.entrada { min-height:110px; resize:vertical; }
+  .mk-pubs-chat { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .mk-pubs-chat button { text-align:left; border-radius:10px; padding:4px; border:2px solid transparent; font-size:12px; font-weight:700; line-height:1.2; min-width:0; }
+  .mk-pubs-chat button.sel { border-color:var(--pitaya); background:var(--pitaya-suave); }
+  .mk-pubs-chat img, .mk-pubs-chat .sinf { width:100%; aspect-ratio:1/1; object-fit:cover; border-radius:7px; display:block; background:var(--capa2); margin-bottom:3px; }
+  .mk-pubs-chat span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  /* 13 dic, v2: igual a Marketplace (sus capturas) */
+  .mk-cab { display:flex; align-items:center; justify-content:space-between; margin:8px 0 12px; }
+  .mk-cab h1 { margin:0; font-size:30px; font-weight:800; letter-spacing:-.5px; }
+  .mk-chips { display:flex; gap:8px; overflow-x:auto; margin:0 -16px 16px; padding:0 16px 2px; scrollbar-width:none; }
+  .mk-chips::-webkit-scrollbar { display:none; }
+  .mk-chips button { position:relative; flex:none; min-height:40px; padding:8px 16px; border-radius:20px; background:#E4E6EB; font-weight:700; font-size:15px; color:var(--texto); }
+  .mk-chips button.sel { background:var(--pitaya-suave); color:var(--pitaya); }
+  .mk-chips .pto { position:absolute; right:6px; top:4px; width:8px; height:8px; border-radius:50%; background:var(--pitaya); }
+  .mk-bandeja { margin:0 -16px; background:var(--capa); }
+  .mk-bandeja .mk-chat { display:flex; align-items:center; gap:10px; width:100%; text-align:left; padding:8px 14px 8px 6px; min-height:86px; border:none; }
+  .mk-bandeja .mk-chat > .pto { flex:none; width:9px; height:9px; border-radius:50%; background:transparent; }
+  .mk-bandeja .mk-chat.nuevo > .pto { background:var(--pitaya); }
+  .mk-bandeja .mk-foto, .mk-top .mk-foto { width:64px; height:64px; border-radius:50%; background:#fff; box-shadow:0 0 0 1px var(--linea); }
+  .mk-bandeja .mk-foto img, .mk-top .mk-foto img { width:64px; height:64px; border-radius:50%; object-fit:cover; }
+  .mk-foto img.prod { object-fit:contain; padding:4px; background:#fff; }
+  .mk-bandeja .mk-foto .ini, .mk-top .mk-foto .ini { width:64px; height:64px; border-radius:50%; background:var(--capa2); }
+  .mk-bandeja .mk-foto .punto { right:0; bottom:0; }
+  .mk-bandeja .tit { font-size:17px; font-weight:500; color:var(--texto); }
+  .mk-bandeja .ult { font-size:15px; color:var(--tenue); margin-top:2px; }
+  .mk-bandeja .nuevo .tit { font-weight:800; }
+  .mk-bandeja .nuevo .ult { font-weight:700; color:var(--texto); }
+  .mk-bandeja .cuando { font-size:14px; color:var(--tenue); align-self:flex-start; margin-top:14px; }
+  .mk-bandeja .nuevo .cuando { color:var(--pitaya); font-weight:600; }
+  .mk-h { font-size:21px; font-weight:800; margin:18px 0 10px; }
+  .mk-tjs { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .mk-tj { text-align:left; background:var(--capa); border:1.5px solid #D5D8E1; border-radius:14px; padding:12px 14px; min-height:96px; color:var(--texto); }
+  .mk-tj:disabled { opacity:1; cursor:default; }
+  .mk-tj .n { display:flex; justify-content:space-between; align-items:flex-start; font-size:32px; font-weight:800; line-height:1.1; }
+  .mk-tj .n svg { width:28px; height:28px; stroke:var(--texto); }
+  .mk-tj b { display:block; font-size:15px; font-weight:700; margin-top:4px; line-height:1.25; }
+  .mk-tj small { display:block; color:var(--tenue); font-size:14px; margin-top:2px; }
+  .mk-feed { margin:0 -16px; gap:3px; background:var(--capa); }
+  .mk-feed .mk-celda { background:var(--capa); }
+  .mk-celda .img { border-radius:0; }
+  .mk-celda .tag { background:#fff; color:var(--texto); font-weight:600; border-radius:6px; padding:2px 8px; font-size:13px; }
+  .mk-celda .pr { font-size:16px; padding:6px 10px 0; -webkit-line-clamp:1; white-space:nowrap; text-overflow:ellipsis; display:block; }
+  .mk-celda .vi { padding:0 10px 10px; }
+  .mk-periodo { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; padding:4px; border-radius:12px; background:#E4E6EB; margin-bottom:14px; }
+  .mk-periodo button { min-height:36px; border-radius:9px; font-weight:700; font-size:14px; color:var(--suave); }
+  .mk-periodo button.sel { background:var(--capa); color:var(--texto); box-shadow:var(--sombra); }
+  .mk-embudo { background:var(--capa); border-radius:var(--r); box-shadow:var(--sombra); padding:6px 16px; }
+  .mk-embudo .f { padding:12px 0; border-top:1px solid var(--linea); }
+  .mk-embudo .f:first-child { border-top:none; }
+  .mk-embudo .t { display:flex; justify-content:space-between; align-items:baseline; }
+  .mk-embudo .t span { font-weight:700; font-size:16px; }
+  .mk-embudo .t b { font-size:30px; font-weight:800; line-height:1; }
+  .mk-embudo .t small { font-size:14px; color:var(--tenue); font-weight:700; }
+  .mk-embudo .b { height:10px; border-radius:5px; background:var(--capa2); margin-top:8px; overflow:hidden; }
+  .mk-embudo .b i { display:block; height:100%; border-radius:5px; }
+  .mk-graf { background:var(--capa); border-radius:var(--r); box-shadow:var(--sombra); padding:12px 14px 8px; margin-top:12px; }
+  .mk-graf svg { width:100%; height:auto; display:block; margin-top:8px; }
+  .mk-graf .ley { display:flex; gap:14px; font-size:13px; color:var(--suave); font-weight:600; }
+  .mk-graf .ley i { display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:5px; }
+  .mk-bandeja .mk-chat.comp { padding-right:14px; }
+  .mk-bandeja .crece-btn { flex:1; min-width:0; display:flex; align-items:center; gap:10px; text-align:left; padding-left:15px; }
+  .mk-bandeja .wa { flex:none; width:44px; height:44px; border-radius:50%; background:#25D366; display:grid; place-items:center; }
+  .mk-bandeja .wa svg { width:24px; height:24px; stroke:#fff; }
+  .mk-check.wa-si .palo { background:#25D366; border-color:#25D366; }
+  .mk-check.wa-si .palo svg { opacity:1; }
+  .mk-ver { margin:-16px -16px calc(-1 * (var(--nav) + var(--abajo) + 90px)); background:var(--capa); min-height:100vh; padding-bottom:calc(var(--nav) + var(--abajo) + 110px); }
+  .mk-ver-cab { position:sticky; top:0; z-index:3; display:flex; align-items:center; justify-content:space-between; padding:calc(8px + env(safe-area-inset-top, 0px)) 8px 8px; background:var(--capa); }
+  .mk-ver-cab b { font-size:18px; font-weight:800; }
+  .mk-ver-cab button { width:44px; height:44px; display:grid; place-items:center; }
+  .mk-ver-cab svg { width:26px; height:26px; stroke:var(--texto); }
+  .mk-ver-foto { aspect-ratio:4/3; background:#000; }
+  .mk-ver-foto img { width:100%; height:100%; object-fit:cover; display:block; }
+  .mk-ver-foto img.prod { object-fit:contain; background:#fff; }
+  .mk-ver-tit { text-align:center; font-size:26px; font-weight:800; line-height:1.2; padding:16px 16px 2px; }
+  .mk-ver-sub { text-align:center; font-size:14px; font-weight:700; color:var(--tenue); letter-spacing:.3px; margin-bottom:14px; padding:0 16px; }
+  .mk-ver > .btn { width:calc(100% - 28px); margin:0 14px; min-height:48px; border-radius:10px; }
+  .mk-ver > .btn + .btn { margin-top:8px; }
+  .mk-ver-acc { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; padding:18px 10px 16px; border-bottom:1px solid var(--linea); margin:0 14px; }
+  .mk-ver-acc button { display:flex; flex-direction:column; align-items:center; gap:8px; font-weight:700; font-size:15px; line-height:1.25; text-align:center; }
+  .mk-ver-acc span { width:56px; height:56px; border-radius:50%; background:#E4E6EB; display:grid; place-items:center; }
+  .mk-ver-acc svg { width:24px; height:24px; stroke:var(--texto); stroke-width:2.3; }
+  .mk-ver-sec { margin:0 14px; padding:16px 0; border-bottom:1px solid var(--linea); }
+  .mk-ver-sec:last-child { border-bottom:none; }
+  .mk-ver-h { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; font-size:22px; font-weight:800; margin-bottom:8px; }
+  .mk-ver-h small { width:100%; font-size:15px; font-weight:500; color:var(--tenue); }
+  .mk-ver-h button { font-size:17px; font-weight:600; color:var(--pitaya); }
+  .mk-ver-st { display:flex; align-items:center; gap:14px; padding:9px 0; font-size:17px; }
+  .mk-ver-st svg { flex:none; width:26px; height:26px; stroke:var(--texto); }
+  .mk-ver-st b { font-weight:800; }
+  .mk-ver-chat { display:flex; align-items:flex-start; gap:12px; width:100%; text-align:left; padding:8px 0; }
+  .mk-ver-chat .av { flex:none; width:52px; height:52px; border-radius:50%; display:grid; place-items:center; color:#fff; font-weight:800; font-size:20px; }
+  .mk-ver-chat .crece { display:flex; flex-direction:column; min-width:0; }
+  .mk-ver-chat b { font-size:17px; font-weight:600; }
+  .mk-ver-chat span span { color:var(--tenue); font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mk-ver-chat small { color:var(--tenue); font-size:13px; }
+  .mk-ver-desc { margin:0 0 10px; white-space:pre-wrap; font-size:16px; color:var(--suave); }
 </style>
 </head>
 <body>
@@ -364,10 +556,11 @@
   <section class="vista" id="v-pendientes"></section>
   <section class="vista" id="v-dias"></section>
   <section class="vista" id="v-stock"></section>
+  <section class="vista" id="v-market"></section>
   <section class="vista" id="v-mas"></section>
 </main>
 
-<button class="flotante" id="flotante" style="display:none" onclick="abrirVenta()">
+<button class="flotante" id="flotante" style="display:none" >
   <svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Venta
 </button>
 
@@ -421,6 +614,7 @@ var ICON = {
   repartidor:'<circle cx="7" cy="17" r="2.5"/><circle cx="17" cy="17" r="2.5"/><path d="M9.5 17h5M4.5 17V9h9l3 4h3v4"/>',
   mayoreo:'<rect x="3" y="11" width="8" height="8" rx="1"/><rect x="13" y="11" width="8" height="8" rx="1"/><rect x="8" y="3" width="8" height="8" rx="1"/>',
   progreso:'<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  market:'<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M8 10h8M8 13.5h5"/>',
   clientes:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>'
 };
 function svg(n, extra) { return '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ' + (extra || '') + '>' + ICON[n] + '</svg>'; }
@@ -510,7 +704,7 @@ function cabeza(titulo, sub) {
 }
 
 // ===================== Navegación =====================
-var TABS = [['hoy','Hoy'],['ventas','Ventas'],['pendientes','Pendientes'],['stock','Stock'],['mas','Más']];  // 11 dic: Ventas + Cierre diario = calendario
+var TABS = [['hoy','Hoy'],['ventas','Ventas'],['pendientes','Pendientes'],['stock','Stock'],['market','Marketplace'],['mas','Más']];  // 13 dic: + Marketplace  // 11 dic: Ventas + Cierre diario = calendario
 $('tabs').insertAdjacentHTML('beforeend', TABS.map(function (t) {
   return '<button id="tab-' + t[0] + '" aria-label="' + t[1] + '" onclick="tocarTab(\'' + t[0] + '\')">' + svg(t[0]) + '</button>';
 }).join(''));
@@ -518,7 +712,7 @@ V.scrolls = {};
 function idxTab(t) { for (var i = 0; i < TABS.length; i++) if (TABS[i][0] === t) return i; return 0; }
 function irTab(t, sub) {
   V.scrolls[V.tab] = window.scrollY;
-  V.tab = t; V.sub = sub || null; V.conteo = false; V.maleta = null; V.malModo = null; V.malSel = {};
+  V.tab = t; V.sub = sub || null; V.mk = null; V.mkp = null; V.mkVolver = null; V.conteo = false; V.maleta = null; V.malModo = null; V.malSel = {};
   pintar(); window.scrollTo(0, 0);
 }
 // Tocar una pestaña de abajo: si ya estás en ella sube hasta arriba; si no, regresa a donde ibas (como Instagram).
@@ -558,7 +752,7 @@ function moverBurbuja(i, sinEstirar) {
 (function () {
   var S = null, OCUP = false;
   function bloqueado(el) {
-    if (!D || OCUP || ZOCUP || V.conteo || V.malModo || $('hoja').classList.contains('abierta')) return true;
+    if (!D || OCUP || ZOCUP || V.conteo || V.malModo || V.mk || V.mkp || $('hoja').classList.contains('abierta')) return true;
     for (; el && el !== document.body; el = el.parentElement) {
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.closest && el.closest('nav')) return true;
       if (el.hasAttribute && el.hasAttribute('data-sin-deslizar')) return true;
@@ -572,11 +766,11 @@ function moverBurbuja(i, sinEstirar) {
     S.i = i; S.W = W; S.cur = cur; S.vec = {};
     [i - 1, i + 1].forEach(function (j) {
       var v = vista(j); if (!v) return;
-      var t = TABS[j][0], guardaSub = V.sub, guardaTab = V.tab, guardaMal = V.maleta, ny = V.scrolls[t] || 0;
+      var t = TABS[j][0], guardaSub = V.sub, guardaTab = V.tab, guardaMal = V.maleta, guardaMk = V.mk, guardaMkp = V.mkp, ny = V.scrolls[t] || 0;
       v.style.cssText = 'display:block;position:absolute;left:16px;right:16px;top:' + (cur.offsetTop + sy - ny) + 'px;will-change:transform;';
-      V.tab = t; V.sub = null; V.maleta = null;
-      try { ({ hoy:pintarHoy, ventas:pintarVentas, pendientes:pintarPendientes, stock:pintarStock, mas:pintarMas })[t](); } catch (er) {}
-      V.tab = guardaTab; V.sub = guardaSub; V.maleta = guardaMal;
+      V.tab = t; V.sub = null; V.maleta = null; V.mk = null; V.mkp = null;
+      try { ({ hoy:pintarHoy, ventas:pintarVentas, pendientes:pintarPendientes, stock:pintarStock, market:pintarMarket, mas:pintarMas })[t](); } catch (er) {}
+      V.tab = guardaTab; V.sub = guardaSub; V.maleta = guardaMal; V.mk = guardaMk; V.mkp = guardaMkp;
       if (window.scrollY !== sy) window.scrollTo(0, sy);
       S.vec[j] = { v:v, y:ny };
     });
@@ -625,7 +819,7 @@ function moverBurbuja(i, sinEstirar) {
       colocar(-dir * s.W, true); moverBurbuja(s.i + dir);
       setTimeout(function () {
         V.scrolls[V.tab] = window.scrollY;
-        V.tab = TABS[s.i + dir][0]; V.sub = null; V.conteo = false; V.maleta = null; V.malModo = null; V.malSel = {};
+        V.tab = TABS[s.i + dir][0]; V.sub = null; V.mk = null; V.mkp = null; V.mkVolver = null; V.conteo = false; V.maleta = null; V.malModo = null; V.malSel = {};
         limpiar(s); pintar(); window.scrollTo(0, dest.y); OCUP = false;
       }, 320);
     } else {
@@ -640,8 +834,10 @@ function pintar() {
   if (!D) return;
   TABS.forEach(function (t) { $('tab-' + t[0]).classList.toggle('activa', V.tab === t[0]); $('v-' + t[0]).classList.toggle('activa', V.tab === t[0]); });
   moverBurbuja(idxTab(V.tab));
-  $('flotante').style.display = V.tab === 'hoy' || (V.tab === 'ventas' && !V.cal) ? 'flex' : 'none';
-  ({ hoy:pintarHoy, ventas:pintarVentas, pendientes:pintarPendientes, stock:pintarStock, mas:pintarMas })[V.tab]();
+  $('flotante').style.display = V.tab === 'hoy' || (V.tab === 'ventas' && !V.cal) || (V.tab === 'market' && !V.mk && !V.mkp && MK.sec === 'chats') ? 'flex' : 'none';
+  $('flotante').innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>' + (V.tab === 'market' ? 'Nuevo chat' : 'Venta');
+  $('flotante').onclick = V.tab === 'market' ? abrirNuevoChat : abrirVenta;
+  ({ hoy:pintarHoy, ventas:pintarVentas, pendientes:pintarPendientes, stock:pintarStock, market:pintarMarket, mas:pintarMas })[V.tab]();
 }
 
 // ===================== HOY =====================
@@ -2488,6 +2684,472 @@ function abrirAnotarProgreso() {
 function guardarAnotarProgreso() {
   var b = $('pg-b'); b.disabled = true; b.textContent = 'Guardando…';
   servidor('progresoAnotar', [$('pg-seg').value, $('pg-vis').value, $('pg-cli').value], function () { cerrarHoja(); toast('Guardado'); }, function () { b.disabled = false; b.textContent = 'Guardar'; });
+}
+
+// ===================== MARKETPLACE (13 dic) =====================
+// Chats como los de Marketplace: foto de la publicación + nombre de Facebook. Adentro, revisión de confianza.
+var MK = { chats: leerLocal('vps-mk') || [], pubs: leerLocal('vps-mk-pubs') || [], cargado:false, cargando:false, filtro:'abierto', sec:'chats' };
+var MK_CHECKS = [
+  ['perfil', 'Perfil normal', 'Su perfil de Facebook se ve normal'],
+  ['pide', 'Pide algo normal', '1 o 2 piezas, nada raro'],
+  ['numero', 'Número 686', 'Su número empieza con 686'],
+  ['ubicacion', 'Ubicación en tiempo real', 'Te la pasó por WhatsApp']
+];
+function mkRiesgo(c) {
+  var si = MK_CHECKS.filter(function (k) { return c.checks && c.checks[k[0]]; }).length, faltan = MK_CHECKS.length - si;
+  if (!faltan) return { n:si, t:'Todo normal', s:'Pasó toda la revisión', color:'var(--agua)' };
+  if (faltan === 1) return { n:si, t:'Cuidado', s:'Le falta 1 palomita', color:'var(--ambar)' };
+  return { n:si, t:'Alto riesgo', s:'Le faltan ' + faltan + ' palomitas', color:'var(--rojo)' };
+}
+function mkHace(iso) {
+  var m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (m < 1) return 'ahorita'; if (m < 60) return m + ' min'; var h = Math.round(m / 60); if (h < 24) return h + ' h';
+  var d = Math.round(h / 24); return d === 1 ? 'ayer' : d + ' d';
+}
+function mkCargar() {
+  if (MK.cargando) return; MK.cargando = true;
+  Promise.all([sb.from('mk_chats').select('*').order('actualizado', { ascending:false }), sb.from('mk_pubs').select('*').order('publicada', { ascending:false }).order('id', { ascending:false })]).then(function (r) {
+    MK.cargando = false;
+    if (r[0].error || r[1].error) { toast('Marketplace: ' + (r[0].error || r[1].error).message, false); return; }
+    MK.chats = r[0].data || []; MK.pubs = r[1].data || []; MK.cargado = true; guardarLocal('vps-mk', MK.chats); guardarLocal('vps-mk-pubs', MK.pubs);
+    if (V.tab === 'market') pintarMarket();
+  });
+}
+function mkChat(id) { return MK.chats.filter(function (c) { return c.id === id; })[0]; }
+function mkGuardar(c, cambios) {
+  Object.keys(cambios).forEach(function (k) { c[k] = cambios[k]; });
+  c.actualizado = new Date().toISOString(); cambios.actualizado = c.actualizado;
+  guardarLocal('vps-mk', MK.chats);
+  sb.from('mk_chats').update(cambios).eq('id', c.id).then(function (r) { if (r.error) toast('No se guardó: ' + r.error.message, false); });
+}
+function mkFoto(c) {
+  var pb = c.pub_id ? mkPubDe(c.pub_id) : null, f = pb && pb.foto ? pb.foto : fotoModelo(pb ? pb.modelo : c.publicacion);
+  return '<div class="mk-foto">' + (f ? '<img src="' + f + '" alt=""' + (pb && pb.foto ? '' : ' class="prod"') + '>' : '<div class="ini">' + esc(String(c.nombre || '?').charAt(0).toUpperCase()) + '</div>') +
+    (c.estado === 'abierto' ? '<i class="punto" style="background:' + mkRiesgo(c).color + '"></i>' : '') + '</div>';
+}
+// Hora como en Marketplace: hoy "6:23 pm", ayer, o la fecha
+function mkHora(iso) {
+  var d = new Date(iso), hoy = new Date(), ay = new Date(Date.now() - 86400000);
+  function mismo(a, b) { return a.toDateString() === b.toDateString(); }
+  if (mismo(d, hoy)) { var h = d.getHours(), m = d.getMinutes(); return (h % 12 || 12) + ':' + ('0' + m).slice(-2) + ' ' + (h < 12 ? 'am' : 'pm'); }
+  if (mismo(d, ay)) return 'ayer';
+  return d.getDate() + ' ' + ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][d.getMonth()];
+}
+function pintarMarket() {
+  if (!MK.cargado) mkCargar();
+  if (V.mk) { pintarMkChat(); return; }
+  if (V.mkp) { pintarMkPub(); return; }
+  var abiertos = MK.chats.filter(function (c) { return c.estado === 'abierto'; });
+  var nAct = MK.pubs.filter(function (p) { return p.estado === 'activa'; }).length;
+  var h = '<div class="mk-cab"><h1>Marketplace</h1><button class="refrescar" aria-label="Actualizar" onclick="MK.cargado=false;mkCargar();refrescar(true)">' + svg('refrescar') + '</button></div>';
+  h += '<div class="mk-chips" data-sin-deslizar>' + [['resumen','Resumen'],['chats','Bandeja de entrada'],['compraron','Compraron'],['pubs','Tus publicaciones']].map(function (x) {
+    return '<button class="' + (MK.sec === x[0] ? 'sel' : '') + '" onclick="MK.sec=\'' + x[0] + '\';pintar();window.scrollTo(0,0)">' + x[1] + (x[0] === 'chats' && abiertos.length ? '<i class="pto"></i>' : '') + '</button>';
+  }).join('') + '</div>';
+  if (MK.sec === 'pubs') h += pintarPubs();
+  else if (MK.sec === 'compraron') h += pintarCompraron();
+  else if (MK.sec === 'resumen') h += pintarMkResumen(abiertos, nAct);
+  else h += pintarBandeja();
+  $('v-market').innerHTML = h + '<div style="height:96px"></div>';
+}
+// Bandeja de entrada: como la lista de chats de Marketplace
+function pintarBandeja() {
+  if (!MK.chats.length) return '<div class="mk-vacio">' + (MK.cargado ? 'Sin chats todavía.<br>Toca <b>+ Nuevo chat</b> cuando alguien te escriba.' : 'Cargando chats…') + '</div>';
+  var orden = MK.chats.slice().sort(function (a, b) {
+    return (b.estado === 'abierto') - (a.estado === 'abierto') || new Date(b.actualizado) - new Date(a.actualizado);
+  });
+  return '<div class="mk-bandeja">' + orden.map(function (c) {
+    var ab = c.estado === 'abierto', r = mkRiesgo(c), pb = c.pub_id ? mkPubDe(c.pub_id) : null, pub = pb ? pb.titulo : c.publicacion;
+    var ult = c.notas && c.notas.length ? c.notas[c.notas.length - 1].txt : '';
+    var sub = ab ? (ult ? esc(ult) : '<span style="color:' + r.color + '">' + r.t + '</span> · ' + r.n + ' de ' + MK_CHECKS.length + ' palomitas')
+                 : c.estado === 'vendido' ? 'Vendido ✓' + (ult ? ' · ' + esc(ult) : '') : 'Se cayó' + (c.motivo ? ' · ' + esc(c.motivo) : '');
+    return '<button class="mk-chat' + (ab ? ' nuevo' : '') + '" onclick="abrirMkChat(' + c.id + ')"><i class="pto"></i>' + mkFoto(c) +
+      '<div class="crece"><div class="tit">' + esc(c.nombre) + (pub ? ' · ' + esc(pub) : '') + '</div><div class="ult">' + sub + '</div></div>' +
+      '<div class="cuando">' + mkHora(c.actualizado) + '</div></button>';
+  }).join('') + '</div>';
+}
+// Resumen y rendimiento, como la pantalla Vender de Marketplace
+function pintarMkResumen(abiertos, nAct) {
+  var hoy = API.hoyIso(), hace7 = new Date(Date.now() - 7 * 86400000);
+  var renovar = MK.pubs.filter(function (p) { var e = mkPubStats(p).edad; return p.estado === 'activa' && e >= 7 && e <= 10; }).length;
+  var vistas7 = 0; MK.pubs.forEach(function (p) { Object.keys(p.vistas || {}).forEach(function (k) { if (mkDiasEntre(k, hoy) <= 6) vistas7 += Number(p.vistas[k]) || 0; }); });
+  var nuevos7 = MK.chats.filter(function (c) { return new Date(c.creado) >= hace7; }).length;
+  var vend7 = MK.chats.filter(function (c) { return c.estado === 'vendido' && new Date(c.actualizado) >= hace7; }).length;
+  var cerr = MK.chats.filter(function (c) { return c.estado !== 'abierto'; }), vend = cerr.filter(function (c) { return c.estado === 'vendido'; }).length;
+  var ultimo = abiertos.length ? abiertos.slice().sort(function (a, b) { return new Date(b.actualizado) - new Date(a.actualizado); })[0] : null;
+  function tarjeta(n, t, s, ico, fn) {
+    return '<button class="mk-tj" ' + (fn ? 'onclick="' + fn + '"' : 'disabled') + '><div class="n">' + n + (ico ? '<span>' + ico + '</span>' : '') + '</div><b>' + t + '</b>' + (s ? '<small>' + s + '</small>' : '') + '</button>';
+  }
+  var IC_CHAT = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4 19.5l1.4-4.6A7.5 7.5 0 1 1 20 11.5z"/></svg>';
+  var IC_TAG = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/></svg>';
+  var IC_UP = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16.5v-9M8 11l4-4 4 4"/></svg>';
+  var h = '<button class="mk-nueva" onclick="abrirNuevaPub()"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Nueva publicación</button>';
+  h += '<h3 class="mk-h">Resumen</h3><div class="mk-tjs">' +
+    tarjeta(abiertos.length, 'Chats para responder', ultimo ? 'hace ' + mkHace(ultimo.actualizado).replace('ahorita', 'un momento') : '', IC_CHAT, 'MK.sec=\'chats\';pintar()') +
+    tarjeta(nAct, 'Publicaciones activas', nAct > 30 ? 'Pasas el tope de 30' : '', IC_TAG, 'MK.sec=\'pubs\';pintar()') +
+    tarjeta(renovar, 'Publicaciones para renovar', 'De 7 a 10 días', IC_UP, 'MK.sec=\'pubs\';pintar()') + '</div>';
+  h += '<h3 class="mk-h">Rendimiento</h3><div class="mk-tjs">' +
+    tarjeta(entero(vistas7), 'Vistas en publicaciones', 'Últimos 7 días') +
+    tarjeta(nuevos7, 'Chats nuevos', 'Últimos 7 días') +
+    tarjeta(vend7, 'Ventas de Marketplace', 'Últimos 7 días') +
+    tarjeta(cerr.length ? Math.round(vend / cerr.length * 100) + '%' : '—', 'Chats que compran', vend + ' de ' + cerr.length + ' cerrados') + '</div>';
+  var pega = mkLoQuePega(), bor = mkParaBorrar();
+  if (pega.length || bor.length) h += '<div class="mk-pega" style="margin-top:14px"><h4>Lo que te pega más</h4>' + pega.map(function (x) { return '<div class="l"><span>' + x[0] + '</span><div>' + x[1] + '</div></div>'; }).join('') +
+    (bor.length ? '<div class="l"><span>Borrar</span><div>' + (nAct > 30 ? 'Tienes ' + nAct + ' activas (tope 30). ' : '') + 'Las que menos vistas al día llevan: ' + bor.map(function (p) { return '<b>' + esc(p.titulo) + '</b> (' + Math.round(mkPubStats(p).alDia) + ')'; }).join(' y ') + '.</div></div>' : '') + '</div>';
+  return h;
+}
+function abrirMkChat(id) { V.scrolls.market = window.scrollY; V.mk = id; pintar(); window.scrollTo(0, 0); }
+function cerrarMkChat() { V.mk = null; if (V.mkVolver) { V.mkp = V.mkVolver; V.mkVolver = null; pintar(); window.scrollTo(0, 0); return; } pintar(); window.scrollTo(0, V.scrolls.market || 0); }
+var CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function pintarMkChat() {
+  var c = mkChat(V.mk); if (!c) { V.mk = null; pintarMarket(); return; }
+  var r = mkRiesgo(c), tel = String(c.telefono || '').replace(/\D/g, '');
+  var h = '<button class="volver" onclick="cerrarMkChat()">' + svg('atras') + 'Bandeja de entrada</button>';
+  h += '<div class="mk-top">' + mkFoto(c) + '<div class="crece"><h2>' + esc(c.nombre) + '</h2><small>' + esc((c.pub_id && mkPubDe(c.pub_id) ? mkPubDe(c.pub_id).titulo : c.publicacion) || 'Sin publicación') + ' · desde ' + mkHace(c.creado) + '</small></div>' +
+    '<button class="tenue" style="min-height:44px;padding:0 4px;font-weight:700" onclick="editarMkChat()">Editar</button></div>';
+  if (c.estado !== 'abierto') h += '<div class="pill ' + (c.estado === 'vendido' ? 'agua' : 'rojo') + '" style="margin-bottom:12px">' + (c.estado === 'vendido' ? 'Vendido' : 'Se cayó' + (c.motivo ? ': ' + esc(c.motivo) : '')) + '</div>';
+  h += '<div class="mk-riesgo" style="background:' + r.color + '"><div class="t">' + r.t + '</div><div class="s">' + r.s + '</div><div class="rayas">' +
+    MK_CHECKS.map(function (k, i) { return '<i class="' + (i < r.n ? 'si' : '') + '"></i>'; }).join('') + '</div></div>';
+  h += '<div class="mk-checks">' + MK_CHECKS.map(function (k) {
+    var si = c.checks && c.checks[k[0]];
+    var fila = '<button class="mk-check' + (si ? ' si' : '') + '" onclick="mkTocar(\'' + k[0] + '\')"><span class="palo">' + CHECK_SVG + '</span><span><b>' + k[1] + '</b><small>' + k[2] + '</small></span></button>';
+    if (k[0] === 'numero') fila += '<div class="mk-num"><input class="entrada" type="tel" inputmode="tel" placeholder="Su número" value="' + esc(c.telefono || '') + '" onchange="mkNumero(this.value)">' +
+      (tel.length >= 10 ? '<a href="https://wa.me/' + (tel.length === 10 ? '52' + tel : tel) + '" target="_blank" rel="noopener" onclick="mkMarcarWa()">WhatsApp</a>' : '') + '</div>' +
+      '<button class="mk-check' + (c.wa_en ? ' wa-si' : '') + '" onclick="mkTocarWa()"><span class="palo">' + CHECK_SVG + '</span><span><b>Lo pasé a WhatsApp</b><small>' + (c.wa_en ? 'El ' + mkHora(c.wa_en) : 'Se palomea solo al tocar el botón verde') + '</small></span></button>';
+    return fila;
+  }).join('') + '</div>';
+  h += '<div class="mk-notas" data-sin-deslizar>' + (c.notas && c.notas.length ? c.notas.map(function (n) {
+    return '<div class="mk-burbuja">' + esc(n.txt) + '<small>' + mkHace(n.t) + '</small></div>';
+  }).join('') : '<div class="vacio">Anota aquí cómo va: "dijo que a las 8", "ya pagó"…</div>') +
+    '<div class="mk-escribe"><input class="entrada" id="mk-nota" placeholder="Escribe una nota" enterkeyhint="send" onkeydown="if(event.key===\'Enter\')mkNota()"><button aria-label="Enviar" onclick="mkNota()"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div></div>';
+  h += c.estado === 'abierto'
+    ? '<div class="mk-fin"><button class="v" onclick="mkEstado(\'vendido\')">Vendido</button><button class="c" onclick="mkCayo()">Se cayó</button></div>'
+    : '<button class="btn sec" onclick="mkEstado(\'abierto\')">Volver a abrir</button>';
+  h += '<button class="btn peligro" onclick="mkBorrar()">Borrar chat</button><div style="height:90px"></div>';
+  $('v-market').innerHTML = h;
+}
+function mkTocar(k) {
+  var c = mkChat(V.mk), ch = Object.assign({}, c.checks || {}); ch[k] = !ch[k];
+  if (navigator.vibrate) navigator.vibrate(8);
+  mkGuardar(c, { checks:ch }); pintarMkChat();
+}
+function es686(t) { var d = String(t || '').replace(/\D/g, '').replace(/^52/, '').replace(/^1(?=686)/, ''); return /^686\d{7}$/.test(d); }
+function mkNumero(v) {
+  var c = mkChat(V.mk), ch = Object.assign({}, c.checks || {}), t = v.trim();
+  if (t) ch.numero = es686(t);
+  mkGuardar(c, { telefono:t || null, checks:ch }); pintarMkChat();
+  if (t && !ch.numero) toast('Ese número no es 686', false);
+}
+function mkNota() {
+  var i = $('mk-nota'), t = i.value.trim(); if (!t) return;
+  var c = mkChat(V.mk), n = (c.notas || []).concat([{ t:new Date().toISOString(), txt:t }]);
+  mkGuardar(c, { notas:n }); pintarMkChat(); setTimeout(function () { var x = $('mk-nota'); if (x) x.focus(); }, 30);
+}
+function mkEstado(e, motivo) {
+  var c = mkChat(V.mk); mkGuardar(c, { estado:e, motivo:motivo || null, vendido_en:e === 'vendido' ? new Date().toISOString() : null });
+  if (e !== 'abierto') { MK.filtro = 'abierto'; toast(e === 'vendido' ? 'Vendido' : 'Se cayó'); cerrarMkChat(); } else pintarMkChat();
+}
+var MK_MOTIVOS = ['Ya no contestó', 'Se le hizo caro', 'Muy lejos', 'Se veía sospechoso', 'No tenía el sabor', 'Otro'];
+function mkCayo() {
+  abrirHoja('<h3>¿Por qué se cayó?</h3><div class="chips" style="margin-top:14px">' + MK_MOTIVOS.map(function (m) {
+    return '<button class="chip" onclick="cerrarHoja();mkEstado(\'cayo\',\'' + m + '\')">' + m + '</button>';
+  }).join('') + '</div>');
+}
+function mkBorrar() {
+  var c = mkChat(V.mk);
+  abrirHoja('<h3>¿Borrar el chat de ' + esc(c.nombre) + '?</h3><p class="tenue">Se quita de la lista para siempre.</p><button class="btn" style="background:var(--rojo)" onclick="mkBorrarSi()">Sí, borrar</button><button class="btn sec" onclick="cerrarHoja()">Cancelar</button>');
+}
+function mkBorrarSi() {
+  var id = V.mk; cerrarHoja();
+  MK.chats = MK.chats.filter(function (c) { return c.id !== id; }); guardarLocal('vps-mk', MK.chats); cerrarMkChat();
+  sb.from('mk_chats').delete().eq('id', id).then(function (r) { if (r.error) { toast('No se borró: ' + r.error.message, false); mkCargar(); } });
+}
+// ----- Publicaciones (13 dic): feed de 2 en 2 como Marketplace, vistas por día, cuál borrar y qué pega más -----
+function mkPubDe(id) { return MK.pubs.filter(function (p) { return p.id === id; })[0]; }
+function mkDiasEntre(a, b) { var A = a.split('-'), B = b.split('-'); return Math.round((Date.UTC(B[0], B[1] - 1, B[2]) - Date.UTC(A[0], A[1] - 1, A[2])) / 86400000); }
+function mkFecha(iso) { var p = iso.split('-'); return +p[2] + ' ' + ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][p[1] - 1]; }
+function mkNorm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, ''); }
+function mkModeloDe(titulo) {
+  var t = mkNorm(titulo), mejor = '';
+  modelosVenta().forEach(function (m) { var n = mkNorm(m); if (t.indexOf(n) >= 0 && n.length > mejor.length) mejor = m; });
+  if (!mejor) modelosVenta().forEach(function (m) { var n = mkNorm(m.replace(/\s*\d+k$/i, '')); if (n.length > 3 && t.indexOf(n) >= 0 && n.length > mkNorm(mejor).length) mejor = m; });
+  return mejor || null;
+}
+function mkPubStats(p) {
+  var hoy = API.hoyIso(), fin = p.estado === 'borrada' && p.borrada ? p.borrada : hoy;
+  var total = 0; Object.keys(p.vistas || {}).forEach(function (k) { total += Number(p.vistas[k]) || 0; });
+  var dias = Math.max(1, mkDiasEntre(p.publicada, fin) + 1), edad = mkDiasEntre(p.publicada, hoy);
+  var ch = MK.chats.filter(function (c) { return c.pub_id === p.id; });
+  return { total:total, dias:dias, edad:edad, alDia:total / dias, chats:ch.length, ventas:ch.filter(function (c) { return c.estado === 'vendido'; }).length };
+}
+// Las que menos vistas al día llevan (solo activas con al menos 2 días)
+function mkParaBorrar() {
+  return MK.pubs.filter(function (p) { return p.estado === 'activa' && mkPubStats(p).edad >= 2; })
+    .sort(function (a, b) { return mkPubStats(a).alDia - mkPubStats(b).alDia; }).slice(0, 2);
+}
+// Lo que más te pega: compara grupos por vistas al día, con tus datos
+function mkLoQuePega() {
+  var out = [];
+  function grupo(etq, clave) {
+    var g = {};
+    MK.pubs.forEach(function (p) { var k = clave(p); if (!k) return; var s = mkPubStats(p); if (!s.total) return; g[k] = g[k] || { v:0, d:0, n:0, ch:0 }; g[k].v += s.total; g[k].d += s.dias; g[k].n++; g[k].ch += s.chats; });
+    var ks = Object.keys(g).sort(function (a, b) { return g[b].v / g[b].d - g[a].v / g[a].d; });
+    if (ks.length < 2) return;
+    var a = g[ks[0]], b = g[ks[ks.length - 1]];
+    out.push([etq, '<b>' + esc(ks[0]) + '</b>: ' + Math.round(a.v / a.d) + ' vistas al día (' + a.n + (a.n === 1 ? ' publicación' : ' publicaciones') + '). La que menos: ' + esc(ks[ks.length - 1]) + ' con ' + Math.round(b.v / b.d) + '.']);
+  }
+  grupo('Modelo', function (p) { return p.modelo; });
+  grupo('Hora', function (p) { return p.hora; });
+  grupo('Precio', function (p) { return p.precio ? '$' + p.precio : null; });
+  var top = MK.pubs.filter(function (p) { return mkPubStats(p).chats; }).sort(function (a, b) { return mkPubStats(b).chats - mkPubStats(a).chats; })[0];
+  if (top) out.push(['Chats', 'La que más chats te trajo: <b>' + esc(top.titulo) + '</b> (' + mkPubStats(top).chats + ').']);
+  return out;
+}
+// ----- Compraron (13 dic): solo los chats que compraron + mensajes recibidos y pasados a WhatsApp -----
+function mkDiaDe(iso) { return new Intl.DateTimeFormat('en-CA', { timeZone:'America/Tijuana', year:'numeric', month:'2-digit', day:'2-digit' }).format(new Date(new Date(iso).getTime() - 5 * 3600000)); }
+function mkSumaDias(iso, n) { var p = iso.split('-'), d = new Date(Date.UTC(p[0], p[1] - 1, +p[2] + n)); return d.toISOString().slice(0, 10); }
+function mkVendidoEn(c) { return c.vendido_en || (c.estado === 'vendido' ? c.actualizado : null); }
+function pintarCompraron() {
+  var N = MK.dias || 7, hoy = API.hoyIso(), desde = mkSumaDias(hoy, -(N - 1));
+  function enRango(iso) { if (!iso) return false; var d = mkDiaDe(iso); return d >= desde && d <= hoy; }
+  var rec = MK.chats.filter(function (c) { return enRango(c.creado); });
+  var wa = MK.chats.filter(function (c) { return enRango(c.wa_en); });
+  var comp = MK.chats.filter(function (c) { return c.estado === 'vendido' && enRango(mkVendidoEn(c)); });
+  function pc(a, b) { return b ? Math.round(a / b * 100) + '%' : '—'; }
+  var h = '<div class="mk-periodo">' + [[7,'7 días'],[14,'14 días'],[30,'30 días']].map(function (x) {
+    return '<button class="' + (N === x[0] ? 'sel' : '') + '" onclick="MK.dias=' + x[0] + ';pintarMarket()">' + x[1] + '</button>';
+  }).join('') + '</div>';
+  // Los 3 números grandes, de mayor a menor como embudo
+  var mx = Math.max(rec.length, 1);
+  h += '<div class="mk-embudo">' +
+    '<div class="f"><div class="t"><span>Mensajes recibidos</span><b>' + rec.length + '</b></div><div class="b"><i style="width:100%;background:#9CA1B5"></i></div></div>' +
+    '<div class="f"><div class="t"><span>Pasaron a WhatsApp</span><b>' + wa.length + ' <small>' + pc(wa.length, rec.length) + '</small></b></div><div class="b"><i style="width:' + Math.min(100, wa.length / mx * 100) + '%;background:#25D366"></i></div></div>' +
+    '<div class="f"><div class="t"><span>Te compraron</span><b>' + comp.length + ' <small>' + pc(comp.length, rec.length) + '</small></b></div><div class="b"><i style="width:' + Math.min(100, comp.length / mx * 100) + '%;background:var(--pitaya)"></i></div></div>' +
+    '</div>';
+  // Gráfica por día
+  var dias = []; for (var i = 0; i < N; i++) dias.push(mkSumaDias(desde, i));
+  var cuenta = {}; dias.forEach(function (d) { cuenta[d] = { r:0, w:0, c:0 }; });
+  rec.forEach(function (c) { var d = mkDiaDe(c.creado); if (cuenta[d]) cuenta[d].r++; });
+  wa.forEach(function (c) { var d = mkDiaDe(c.wa_en); if (cuenta[d]) cuenta[d].w++; });
+  comp.forEach(function (c) { var d = mkDiaDe(mkVendidoEn(c)); if (cuenta[d]) cuenta[d].c++; });
+  var top = Math.max.apply(null, dias.map(function (d) { return cuenta[d].r; }).concat([1]));
+  var W = 340, H = 120, gw = W / N, bw = Math.max(2, Math.min(9, gw / 3.6));
+  var svgH = '<svg viewBox="0 0 ' + W + ' ' + (H + 18) + '" role="img" aria-label="Mensajes, WhatsApp y compras por día">';
+  dias.forEach(function (d, i) {
+    var x0 = i * gw + (gw - bw * 3 - 2) / 2, k = cuenta[d];
+    [[k.r,'#9CA1B5'],[k.w,'#25D366'],[k.c,'#D93A76']].forEach(function (v, j) {
+      var hh = v[0] ? Math.max(3, v[0] / top * H) : 0;
+      if (hh) svgH += '<rect x="' + (x0 + j * (bw + 1)).toFixed(1) + '" y="' + (H - hh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + hh.toFixed(1) + '" rx="' + Math.min(2, bw / 2) + '" fill="' + v[1] + '"/>';
+    });
+    if (N <= 7 || i % Math.ceil(N / 7) === 0 || i === N - 1) {
+      var p = d.split('-'), dw = ['Do','Lu','Ma','Mi','Ju','Vi','Sá'][new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay()];
+      svgH += '<text x="' + (i * gw + gw / 2).toFixed(1) + '" y="' + (H + 14) + '" text-anchor="middle" font-size="10" fill="#6B7088">' + (N <= 7 ? dw + ' ' + (+p[2]) : +p[2]) + '</text>';
+    }
+  });
+  svgH += '<line x1="0" x2="' + W + '" y1="' + H + '" y2="' + H + '" stroke="#E1E3EC"/></svg>';
+  h += '<div class="mk-graf"><div class="ley"><span><i style="background:#9CA1B5"></i>Mensajes</span><span><i style="background:#25D366"></i>WhatsApp</span><span><i style="background:var(--pitaya)"></i>Compraron</span></div>' + svgH + '</div>';
+  // Lista: solo los que compraron
+  var todos = comp.slice().sort(function (a, b) { return new Date(mkVendidoEn(b)) - new Date(mkVendidoEn(a)); });
+  h += '<h3 class="mk-h">Los que te compraron <span class="tenue" style="font-size:16px;font-weight:600">· últimos ' + N + ' días</span></h3>';
+  if (!todos.length) h += '<div class="mk-vacio">Nadie marcado como Vendido en estos días.<br>Adentro de cada chat toca <b>Vendido</b> cuando te compre.</div>';
+  else h += '<div class="mk-bandeja">' + todos.map(function (c) {
+    var pb = c.pub_id ? mkPubDe(c.pub_id) : null, pub = pb ? pb.titulo : c.publicacion, tel = String(c.telefono || '').replace(/\D/g, '');
+    return '<div class="mk-chat comp"><button class="crece-btn" onclick="abrirMkChat(' + c.id + ')">' + mkFoto(c) +
+      '<div class="crece"><div class="tit">' + esc(c.nombre) + (pub ? ' · ' + esc(pub) : '') + '</div><div class="ult">Compró ' + mkHora(mkVendidoEn(c)) + (c.telefono ? ' · ' + esc(c.telefono) : '') + '</div></div></button>' +
+      (tel.length >= 10 ? '<a class="wa" href="https://wa.me/' + (tel.length === 10 ? '52' + tel : tel) + '" target="_blank" rel="noopener" aria-label="WhatsApp">' + MK_WA + '</a>' : '') + '</div>';
+  }).join('') + '</div>';
+  return h;
+}
+var MK_WA = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.5-4.1A8 8 0 1 1 20 11.5z"/><path d="M9 8.5c0 3 2.5 6 6 6.5l1-1.6-2-.9-.8.8c-1-.4-2-1.4-2.4-2.4l.8-.8-.9-2z"/></svg>';
+function mkMarcarWa() { var c = mkChat(V.mk); if (c && !c.wa_en) { mkGuardar(c, { wa_en:new Date().toISOString() }); setTimeout(pintarMkChat, 300); } }
+function mkTocarWa() { var c = mkChat(V.mk); mkGuardar(c, { wa_en:c.wa_en ? null : new Date().toISOString() }); if (navigator.vibrate) navigator.vibrate(8); pintarMkChat(); }
+function pintarPubs() {
+  var act = MK.pubs.filter(function (p) { return p.estado === 'activa'; }), borr = MK.pubs.filter(function (p) { return p.estado === 'borrada'; });
+  var idsBor = mkParaBorrar().map(function (p) { return p.id; });
+  var h = '<button class="mk-nueva" onclick="abrirNuevaPub()"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Nueva publicación</button>';
+  if (!MK.pubs.length) h += '<div class="mk-vacio">' + (MK.cargado ? 'Aún no tienes publicaciones.<br>Toca <b>Nueva publicación</b> y pon la foto, título y descripción que subiste.' : 'Cargando…') + '</div>';
+  function celda(p) {
+    var s = mkPubStats(p), tag = '';
+    if (p.estado === 'activa' && idsBor.indexOf(p.id) >= 0) tag = '<span class="tag" style="color:var(--rojo)">Menos vistas</span>';
+    else if (p.estado === 'activa' && s.edad >= 7 && s.edad <= 10) tag = '<span class="tag" style="color:var(--ambar)">Renovar</span>';
+    else if (p.estado === 'activa' && s.edad <= 1) tag = '<span class="tag">Recién publicado</span>';
+    return '<button class="mk-celda' + (p.estado === 'borrada' ? ' borrada' : '') + '" onclick="abrirMkPub(' + p.id + ')"><div class="img">' + (p.foto ? '<img src="' + p.foto + '" alt="" loading="lazy">' : (fotoModelo(p.modelo) ? '<img src="' + fotoModelo(p.modelo) + '" alt="" style="object-fit:contain;background:#fff">' : '')) + tag + '</div>' +
+      '<div class="pr">' + (p.precio ? '$' + entero(p.precio) + ' · ' : '') + esc(p.titulo) + '</div><div class="vi">' + entero(s.total) + ' vistas · ' + (s.edad <= 0 ? 'hoy' : s.edad === 1 ? 'ayer' : 'hace ' + s.edad + ' d') + '</div></button>';
+  }
+  if (act.length) h += '<div class="mk-feed">' + act.map(celda).join('') + '</div>';
+  if (borr.length) h += '<h3 class="mk-h">Ya borradas de Marketplace · ' + borr.length + '</h3><div class="mk-feed">' + borr.map(celda).join('') + '</div>';
+  return h;
+}
+function abrirMkPub(id) { V.scrolls.market = window.scrollY; V.mkp = id; V.mkTodos = false; pintar(); window.scrollTo(0, 0); }
+function cerrarMkPub() { V.mkp = null; pintar(); window.scrollTo(0, V.scrolls.market || 0); }
+// Ver publicación: igual a la de Marketplace (sus capturas del 13 dic)
+var IC_MK = {
+  lapiz:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',
+  bote:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  mas:'<circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/>',
+  ojo:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  sube:'<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  chat:'<path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4 19.5l1.4-4.6A7.5 7.5 0 1 1 20 11.5z"/>',
+  bolsa:'<path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/>'
+};
+function icMk(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + IC_MK[n] + '</svg>'; }
+function pintarMkPub() {
+  var p = mkPubDe(V.mkp); if (!p) { if (!MK.cargado) { $('v-market').innerHTML = '<div class="mk-vacio">Cargando…</div>'; return; } V.mkp = null; pintarMarket(); return; }
+  var s = mkPubStats(p), hoy = API.hoyIso(), vis7 = 0;
+  Object.keys(p.vistas || {}).forEach(function (k) { if (mkDiasEntre(k, hoy) <= 6) vis7 += Number(p.vistas[k]) || 0; });
+  var chats = MK.chats.filter(function (c) { return c.pub_id === p.id; }).sort(function (a, b) { return new Date(b.actualizado) - new Date(a.actualizado); });
+  var h = '<div class="mk-ver">';
+  h += '<div class="mk-ver-cab"><button aria-label="Atrás" onclick="cerrarMkPub()">' + svg('atras') + '</button><b>Ver publicación</b><button aria-label="Más" onclick="mkMasPub()">' + icMk('mas') + '</button></div>';
+  h += '<div class="mk-ver-foto">' + (p.foto ? '<img src="' + p.foto + '" alt="">' : fotoModelo(p.modelo) ? '<img src="' + fotoModelo(p.modelo) + '" alt="" class="prod">' : '') + '</div>';
+  h += '<div class="mk-ver-tit">' + esc(p.titulo) + '</div><div class="mk-ver-sub">' + (p.precio ? '$' + entero(p.precio) + ' · ' : '') + (p.estado === 'activa' ? 'DISPONIBLE' : '<span style="color:var(--rojo)">BORRADA</span>') + ' · MEXICALI, BC</div>';
+  if (p.estado === 'activa') h += '<button class="btn" onclick="mkHojaVistas()">Sumar vistas de hoy</button>';
+  h += '<button class="btn sec" onclick="mkCopiarPub()">Copiar título y descripción</button>';
+  h += '<div class="mk-ver-acc"><button onclick="editarMkPub()"><span>' + icMk('lapiz') + '</span>Editar publicación</button>' +
+    (p.estado === 'activa' ? '<button onclick="mkEliminarPub()"><span>' + icMk('bote') + '</span>Eliminar publicación</button>' : '<button onclick="mkPubEstado(\'activa\')"><span>' + icMk('sube') + '</span>Sigue activa</button>') +
+    '<button onclick="mkMasPub()"><span>' + icMk('mas') + '</span>Más</button></div>';
+  h += '<div class="mk-ver-sec"><div class="mk-ver-h">Estadísticas<small>Publicada ' + (s.edad <= 0 ? 'hoy' : s.edad === 1 ? 'ayer' : 'hace ' + s.edad + ' días') + (p.hora ? ' · ' + esc(p.hora) : '') + '</small></div>' +
+    '<div class="mk-ver-st">' + icMk('ojo') + '<span><b>' + entero(vis7) + '</b> vistas en los últimos 7 días</span></div>' +
+    '<div class="mk-ver-st">' + icMk('sube') + '<span><b>' + entero(s.total) + '</b> vistas en total · ' + entero(s.alDia) + ' al día</span></div>' +
+    '<div class="mk-ver-st">' + icMk('chat') + '<span><b>' + s.chats + '</b> ' + (s.chats === 1 ? 'chat' : 'chats') + '</span></div>' +
+    '<div class="mk-ver-st">' + icMk('bolsa') + '<span><b>' + s.ventas + '</b> ' + (s.ventas === 1 ? 'venta' : 'ventas') + '</span></div>';
+  var ds = Object.keys(p.vistas || {}).sort().reverse(), mx = Math.max.apply(null, ds.map(function (k) { return p.vistas[k]; }).concat([1]));
+  if (ds.length) h += '<div class="mk-dias">' + ds.map(function (k) { return '<button class="mk-dia" onclick="mkEditarDia(\'' + k + '\')"><span>' + mkFecha(k) + '</span><i style="width:' + (p.vistas[k] / mx * 100 * .7) + '%"></i><b>' + entero(p.vistas[k]) + '</b></button>'; }).join('') + '</div>';
+  h += '</div>';
+  h += '<div class="mk-ver-sec"><div class="mk-ver-h">Chats' + (chats.length > 3 ? '<button onclick="mkVerTodos()">Ver todo</button>' : '') + '</div>' +
+    (chats.length ? (V.mkTodos ? chats : chats.slice(0, 3)).map(function (c) {
+      var ult = c.notas && c.notas.length ? c.notas[c.notas.length - 1].txt : c.estado === 'abierto' ? mkRiesgo(c).t : c.motivo || '';
+      return '<button class="mk-ver-chat" onclick="V.mkVolver=' + p.id + ';V.mkp=null;abrirMkChat(' + c.id + ')"><span class="av" style="background:' + (c.estado === 'abierto' ? mkRiesgo(c).color : 'var(--capa2)') + '">' + esc(String(c.nombre).charAt(0).toUpperCase()) + '</span><span class="crece"><b>' + esc(c.nombre) + '</b>' + (ult ? '<span>' + esc(ult) + '</span>' : '') + '<small>' + (c.estado === 'abierto' ? 'En seguimiento' : c.estado === 'vendido' ? 'Vendido' : 'Se cayó') + '</small></span></button>';
+    }).join('') : '<div class="tenue" style="font-size:15px">Nadie te ha escrito de esta todavía. Al crear un chat elige esta publicación.</div>') + '</div>';
+  h += '<div class="mk-ver-sec"><div class="mk-ver-h">Descripción</div><p class="mk-ver-desc">' + (p.descripcion ? esc(p.descripcion) : '<span class="tenue">Sin descripción</span>') + '</p>' +
+    '<div class="det-fila"><span>Modelo</span><b>' + esc(p.modelo || '—') + '</b></div><div class="det-fila"><span>Publicada</span><b>' + mkFecha(p.publicada) + '</b></div></div>';
+  h += '</div>';
+  $('v-market').innerHTML = h;
+}
+function mkVerTodos() { V.mkTodos = true; pintarMkPub(); }
+function mkHojaVistas() {
+  var p = mkPubDe(V.mkp);
+  abrirHoja('<h3>Vistas de hoy</h3><p class="tenue" style="margin:4px 0 0">Llevas ' + entero((p.vistas || {})[API.hoyIso()] || 0) + ' hoy. ¿Cuántas se sumaron?</p><div class="campo"><input class="entrada" id="mk-vis" type="number" inputmode="numeric" placeholder="0" onkeydown="if(event.key===\'Enter\')mkSumarVistas()"></div><div style="margin-top:16px"><button class="btn" onclick="mkSumarVistas()">Sumar</button></div>');
+  setTimeout(function () { var x = $('mk-vis'); if (x) x.focus(); }, 300);
+}
+function mkCopiarPub() {
+  var p = mkPubDe(V.mkp), t = p.titulo + (p.precio ? '\n$' + p.precio : '') + (p.descripcion ? '\n\n' + p.descripcion : '');
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Copiado'); }, function () { toast('No se pudo copiar', false); });
+}
+function mkEliminarPub() {
+  abrirHoja('<h3>¿Ya la eliminaste de Marketplace?</h3><p class="tenue">Se pasa a "Ya borradas" y sus vistas siguen contando para lo que te pega más.</p><button class="btn" style="background:var(--rojo)" onclick="cerrarHoja();mkPubEstado(\'borrada\')">Sí, ya la eliminé</button><button class="btn sec" onclick="cerrarHoja()">Cancelar</button>');
+}
+function mkMasPub() {
+  var p = mkPubDe(V.mkp);
+  abrirHoja('<h3>Más</h3><div style="margin-top:14px">' + (p.estado === 'borrada' ? '<button class="btn sec" onclick="cerrarHoja();mkPubEstado(\'activa\')">Sigue activa en Marketplace</button>' : '') +
+    '<button class="btn sec" onclick="cerrarHoja();mkCopiarPub()">Copiar título y descripción</button><button class="btn peligro" onclick="mkBorrarPub()">Quitar de la app (se pierden sus vistas)</button></div>');
+}
+function mkGuardarPub(p, cambios) {
+  Object.keys(cambios).forEach(function (k) { p[k] = cambios[k]; });
+  guardarLocal('vps-mk-pubs', MK.pubs);
+  sb.from('mk_pubs').update(cambios).eq('id', p.id).then(function (r) { if (r.error) toast('No se guardó: ' + r.error.message, false); });
+}
+function mkSumarVistas() {
+  var n = Math.round(Number($('mk-vis').value)); if (!n) { toast('Pon cuántas vistas', false); return; }
+  var p = mkPubDe(V.mkp), hoy = API.hoyIso(), v = Object.assign({}, p.vistas || {}); v[hoy] = Math.max(0, (Number(v[hoy]) || 0) + n);
+  cerrarHoja(); mkGuardarPub(p, { vistas:v }); toast('+' + n + ' vistas'); pintarMkPub();
+}
+function mkEditarDia(k) {
+  var p = mkPubDe(V.mkp);
+  abrirHoja('<h3>Vistas del ' + mkFecha(k) + '</h3><div class="campo"><input class="entrada" id="mk-dia-v" type="number" inputmode="numeric" value="' + (p.vistas[k] || 0) + '"></div><div style="margin-top:16px"><button class="btn" onclick="mkGuardarDia(\'' + k + '\')">Guardar</button></div>');
+}
+function mkGuardarDia(k) {
+  var p = mkPubDe(V.mkp), v = Object.assign({}, p.vistas || {}), n = Math.round(Number($('mk-dia-v').value)) || 0;
+  if (n > 0) v[k] = n; else delete v[k];
+  cerrarHoja(); mkGuardarPub(p, { vistas:v }); pintarMkPub();
+}
+function mkPubEstado(e) { var p = mkPubDe(V.mkp); mkGuardarPub(p, { estado:e, borrada:e === 'borrada' ? API.hoyIso() : null }); toast(e === 'borrada' ? 'Marcada como borrada' : 'Activa otra vez'); pintarMkPub(); }
+function mkBorrarPub() {
+  var p = mkPubDe(V.mkp);
+  abrirHoja('<h3>¿Eliminar "' + esc(p.titulo) + '" de la app?</h3><p class="tenue">Se pierden sus vistas. Si solo la quitaste de Marketplace, mejor toca "Ya la borré de Marketplace" para que cuente en lo que te pega más.</p><button class="btn" style="background:var(--rojo)" onclick="mkBorrarPubSi()">Sí, eliminar</button><button class="btn sec" onclick="cerrarHoja()">Cancelar</button>');
+}
+function mkBorrarPubSi() {
+  var id = V.mkp; cerrarHoja(); MK.pubs = MK.pubs.filter(function (p) { return p.id !== id; }); guardarLocal('vps-mk-pubs', MK.pubs); cerrarMkPub();
+  sb.from('mk_pubs').delete().eq('id', id).then(function (r) { if (r.error) { toast('No se borró: ' + r.error.message, false); mkCargar(); } });
+}
+// Nueva publicación: la foto, el título, el precio y la descripción que subiste
+var MKP = null;
+function hojaMkPub() {
+  var horas = ['2 p.m.', '8 p.m.', 'Otra hora'];
+  abrirHoja('<h3>' + (MKP.edita ? 'Editar publicación' : 'Nueva publicación') + '</h3>' +
+    '<div class="campo"><span class="lbl">Foto que subiste</span><label class="mk-subir-foto' + (MKP.foto ? ' con' : '') + '">' + (MKP.foto ? '<img src="' + MKP.foto + '" alt="">' : '<span>Toca para elegir la foto</span>') + '<input type="file" accept="image/*" onchange="mkLeerFoto(this)"></label></div>' +
+    '<div class="campo"><label for="mkp-tit">Título</label><input class="entrada" id="mkp-tit" value="' + esc(MKP.titulo) + '" oninput="MKP.titulo=this.value" placeholder="El mismo que pusiste"></div>' +
+    '<div class="campo"><label for="mkp-pre">Precio</label><input class="entrada" id="mkp-pre" type="number" inputmode="numeric" value="' + esc(MKP.precio || '') + '" oninput="MKP.precio=this.value" placeholder="$"></div>' +
+    '<div class="campo"><label for="mkp-desc">Descripción</label><textarea class="entrada" id="mkp-desc" oninput="MKP.descripcion=this.value" placeholder="La misma que pusiste">' + esc(MKP.descripcion) + '</textarea></div>' +
+    '<div class="campo"><span class="lbl">¿A qué hora la subiste?</span><div class="chips">' + horas.map(function (x) { return '<button class="chip' + (MKP.hora === x ? ' sel' : '') + '" onclick="MKP.hora=\'' + x + '\';mkRepintarHojaPub()">' + x + '</button>'; }).join('') + '</div></div>' +
+    '<div class="campo"><span class="lbl">Modelo <span class="tenue" style="font-weight:500">(sale solo del título; tócalo si no es)</span></span><div class="chips desliza">' + (function () { var sel = MKP.modelo || mkModeloDe(MKP.titulo), L = modelosVenta(), ord = L.map(function (m, i) { return i; }).sort(function (x, y) { return (L[y] === sel) - (L[x] === sel) || x - y; });
+      return ord.map(function (i) { return '<button class="chip' + (sel === L[i] ? ' sel' : '') + '" onclick="mkPubModelo(' + i + ')">' + esc(L[i]) + '</button>'; }).join(''); })() + '</div></div>' +
+    '<div style="margin-top:20px"><button class="btn" onclick="mkGuardarPubNueva()">' + (MKP.edita ? 'Guardar' : 'Agregar publicación') + '</button></div>');
+}
+function mkRepintarHojaPub() { var y = $('hoja').scrollTop; hojaMkPub(); $('hoja').scrollTop = y; }
+function mkPubModelo(i) { var m = modelosVenta()[i]; MKP.modelo = (MKP.modelo || mkModeloDe(MKP.titulo)) === m ? '' : m; mkRepintarHojaPub(); }
+function mkLeerFoto(inp) {
+  var f = inp.files && inp.files[0]; if (!f) return;
+  var img = new Image(), url = URL.createObjectURL(f);
+  img.onload = function () {
+    var M = 720, k = Math.min(1, M / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    MKP.foto = c.toDataURL('image/jpeg', 0.75); URL.revokeObjectURL(url); mkRepintarHojaPub();
+  };
+  img.onerror = function () { toast('No se pudo abrir la foto', false); };
+  img.src = url;
+}
+function abrirNuevaPub() {
+  var h = new Date().getHours();
+  MKP = { titulo:'', precio:'', descripcion:'', foto:null, hora:h >= 12 && h < 17 ? '2 p.m.' : h >= 17 ? '8 p.m.' : 'Otra hora', modelo:'' };
+  hojaMkPub();
+}
+function editarMkPub() { var p = mkPubDe(V.mkp); MKP = { edita:p.id, titulo:p.titulo, precio:p.precio || '', descripcion:p.descripcion || '', foto:p.foto, hora:p.hora, modelo:p.modelo || '' }; hojaMkPub(); }
+function mkGuardarPubNueva() {
+  var t = String(MKP.titulo || '').trim(); if (!t) { toast('Falta el título', false); return; }
+  var o = { titulo:t, precio:Math.round(Number(MKP.precio)) || null, descripcion:String(MKP.descripcion || '').trim() || null, foto:MKP.foto || null, hora:MKP.hora || null, modelo:MKP.modelo || mkModeloDe(t) };
+  cerrarHoja();
+  if (MKP.edita) { mkGuardarPub(mkPubDe(MKP.edita), o); pintarMkPub(); return; }
+  var tmp = Object.assign({ id:-Date.now(), publicada:API.hoyIso(), vistas:{}, estado:'activa', borrada:null, creado:new Date().toISOString() }, o);
+  MK.pubs.unshift(tmp); pintarMarket(); toast('Publicación agregada');
+  sb.from('mk_pubs').insert(o).select().single().then(function (r) {
+    if (r.error) { toast('No se guardó: ' + r.error.message, false); MK.pubs = MK.pubs.filter(function (p) { return p !== tmp; }); pintar(); return; }
+    var viejo = tmp.id; tmp.id = r.data.id; tmp.publicada = r.data.publicada; if (V.mkp === viejo) V.mkp = tmp.id;
+    guardarLocal('vps-mk-pubs', MK.pubs);
+    if (Object.keys(tmp.vistas).length || tmp.estado !== 'activa') sb.from('mk_pubs').update({ vistas:tmp.vistas, estado:tmp.estado, borrada:tmp.borrada }).eq('id', tmp.id).then(function () {});
+    if (V.tab === 'market') pintarMarket();
+  });
+}
+
+// Nuevo chat / editar: nombre de Facebook + de qué publicación te habló
+var MKN = null;
+function hojaMkChat(titulo, boton) {
+  var mods = modelosVenta();
+  abrirHoja('<h3>' + titulo + '</h3>' +
+    '<div class="campo"><label for="mk-nom">Nombre de Facebook</label><input class="entrada" id="mk-nom" autocomplete="off" value="' + esc(MKN.nombre) + '" placeholder="Como sale en Marketplace"></div>' +
+    (MK.pubs.some(function (p) { return p.estado === 'activa'; }) ? '<div class="campo"><span class="lbl">¿De qué publicación te habló?</span><div class="mk-pubs-chat">' + MK.pubs.filter(function (p) { return p.estado === 'activa' || p.id === MKN.pub_id; }).map(function (p) {
+      return '<button class="' + (MKN.pub_id === p.id ? 'sel' : '') + '" onclick="mkPubChat(' + p.id + ')">' + (p.foto ? '<img src="' + p.foto + '" alt="">' : fotoModelo(p.modelo) ? '<img src="' + fotoModelo(p.modelo) + '" alt="" style="object-fit:contain;background:#fff">' : '<div class="sinf"></div>') + '<span>' + esc(p.titulo) + '</span></button>';
+    }).join('') + '</div></div><div class="campo"><span class="lbl">O solo el modelo</span>' : '<div class="campo"><span class="lbl">¿De qué publicación te habló?</span>') + fotosHtml(mods, MKN.pub_id ? null : MKN.publicacion, 'mkPub') + '</div>' +
+    '<div class="campo"><label for="mk-otra">U otra publicación</label><input class="entrada" id="mk-otra" value="' + esc(!MKN.pub_id && mods.indexOf(MKN.publicacion) < 0 ? MKN.publicacion || '' : '') + '" placeholder="Ej. Combo 2 piezas" oninput="MKN.publicacion=this.value;MKN.pub_id=null"></div>' +
+    '<div style="margin-top:20px"><button class="btn" onclick="mkGuardarNuevo()">' + boton + '</button></div>');
+}
+function mkPubChat(id) { MKN.nombre = $('mk-nom').value; var p = mkPubDe(id); if (MKN.pub_id === id) { MKN.pub_id = null; MKN.publicacion = ''; } else { MKN.pub_id = id; MKN.publicacion = p.titulo; } var y = $('hoja').scrollTop; hojaMkChat(MKN.edita ? 'Editar chat' : 'Nuevo chat', MKN.edita ? 'Guardar' : 'Crear chat'); $('hoja').scrollTop = y; }
+function mkPub(i) { MKN.nombre = $('mk-nom').value; MKN.pub_id = null; var m = modelosVenta()[i]; MKN.publicacion = MKN.publicacion === m ? '' : m; var y = $('hoja').scrollTop; hojaMkChat(MKN.edita ? 'Editar chat' : 'Nuevo chat', MKN.edita ? 'Guardar' : 'Crear chat'); $('hoja').scrollTop = y; }
+function abrirNuevoChat() { MKN = { nombre:'', publicacion:'', pub_id:null }; hojaMkChat('Nuevo chat', 'Crear chat'); setTimeout(function () { $('mk-nom').focus(); }, 300); }
+function editarMkChat() { var c = mkChat(V.mk); MKN = { edita:c.id, nombre:c.nombre, publicacion:c.publicacion || '', pub_id:c.pub_id || null }; hojaMkChat('Editar chat', 'Guardar'); }
+function mkGuardarNuevo() {
+  var nom = $('mk-nom').value.trim(), pub = String(MKN.publicacion || '').trim() || null, pid = MKN.pub_id || null;
+  if (!nom) { toast('Falta el nombre', false); return; }
+  cerrarHoja();
+  if (MKN.edita) { mkGuardar(mkChat(MKN.edita), { nombre:nom, publicacion:pub, pub_id:pid }); pintarMkChat(); return; }
+  var tmp = { id:-Date.now(), nombre:nom, publicacion:pub, pub_id:pid, telefono:null, checks:{}, notas:[], estado:'abierto', creado:new Date().toISOString(), actualizado:new Date().toISOString() };
+  MK.chats.unshift(tmp); MK.filtro = 'abierto'; V.mk = tmp.id; pintar(); window.scrollTo(0, 0);
+  sb.from('mk_chats').insert({ nombre:nom, publicacion:pub, pub_id:pid }).select().single().then(function (r) {
+    if (r.error) { toast('No se guardó: ' + r.error.message, false); MK.chats = MK.chats.filter(function (c) { return c !== tmp; }); V.mk = null; pintar(); return; }
+    var cambios = { checks:tmp.checks, notas:tmp.notas, telefono:tmp.telefono, estado:tmp.estado, motivo:tmp.motivo || null, wa_en:tmp.wa_en || null, vendido_en:tmp.vendido_en || null };
+    tmp.id = r.data.id; tmp.creado = r.data.creado; if (V.mk < 0) V.mk = tmp.id;
+    guardarLocal('vps-mk', MK.chats);
+    if (Object.keys(tmp.checks).length || tmp.notas.length || tmp.telefono || tmp.estado !== 'abierto' || tmp.wa_en) sb.from('mk_chats').update(cambios).eq('id', tmp.id).then(function () {});
+  });
 }
 
 // ===================== Hoja (bottom sheet) =====================
