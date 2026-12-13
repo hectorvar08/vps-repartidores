@@ -2759,7 +2759,7 @@ function pintarMkChat() {
     var fila = '<button class="mk-check' + (si ? ' si' : '') + '" onclick="mkTocar(\'' + k[0] + '\')"><span class="palo">' + CHECK_SVG + '</span><span><b>' + k[1] + '</b><small>' + k[2] + '</small></span></button>';
     if (k[0] === 'numero') fila += '<div class="mk-num"><input class="entrada" type="tel" inputmode="tel" placeholder="Su número" value="' + esc(c.telefono || '') + '" onchange="mkNumero(this.value)">' +
       (tel.length >= 10 ? '<a href="https://wa.me/' + (tel.length === 10 ? '52' + tel : tel) + '" target="_blank" rel="noopener" onclick="mkMarcarWa()">WhatsApp</a>' : '') + '</div>' +
-      '<button class="mk-check' + (c.wa_en ? ' wa-si' : '') + '" onclick="mkTocarWa()"><span class="palo">' + CHECK_SVG + '</span><span><b>Lo pasé a WhatsApp</b><small>' + (c.wa_en ? 'El ' + mkHora(c.wa_en) : 'Se marca solo al tocar el botón verde') + ' · no cuenta para el riesgo</small></span></button>';
+      '<button class="mk-check' + (c.wa_en ? ' wa-si' : '') + '" onclick="mkTocarWa()"><span class="palo">' + CHECK_SVG + '</span><span><b>Lo pasé a WhatsApp</b><small>' + (c.wa_en ? 'El ' + mkHora(c.wa_en) : 'Se palomea solo al tocar el botón verde') + '</small></span></button>';
     return fila;
   }).join('') + '</div>';
   h += '<div class="mk-notas" data-sin-deslizar>' + (c.notas && c.notas.length ? c.notas.map(function (n) {
@@ -2893,9 +2893,9 @@ function pintarCompraron() {
   svgH += '<line x1="0" x2="' + W + '" y1="' + H + '" y2="' + H + '" stroke="#E1E3EC"/></svg>';
   h += '<div class="mk-graf"><div class="ley"><span><i style="background:#9CA1B5"></i>Mensajes</span><span><i style="background:#25D366"></i>WhatsApp</span><span><i style="background:var(--pitaya)"></i>Compraron</span></div>' + svgH + '</div>';
   // Lista: solo los que compraron
-  var todos = MK.chats.filter(function (c) { return c.estado === 'vendido'; }).sort(function (a, b) { return new Date(mkVendidoEn(b)) - new Date(mkVendidoEn(a)); });
-  h += '<h3 class="mk-h">Los que te compraron <span class="tenue" style="font-size:16px;font-weight:600">· ' + todos.length + '</span></h3>';
-  if (!todos.length) h += '<div class="mk-vacio">Aún nadie marcado como Vendido.<br>Adentro de cada chat toca <b>Vendido</b> cuando te compre.</div>';
+  var todos = comp.slice().sort(function (a, b) { return new Date(mkVendidoEn(b)) - new Date(mkVendidoEn(a)); });
+  h += '<h3 class="mk-h">Los que te compraron <span class="tenue" style="font-size:16px;font-weight:600">· últimos ' + N + ' días</span></h3>';
+  if (!todos.length) h += '<div class="mk-vacio">Nadie marcado como Vendido en estos días.<br>Adentro de cada chat toca <b>Vendido</b> cuando te compre.</div>';
   else h += '<div class="mk-bandeja">' + todos.map(function (c) {
     var pb = c.pub_id ? mkPubDe(c.pub_id) : null, pub = pb ? pb.titulo : c.publicacion, tel = String(c.telefono || '').replace(/\D/g, '');
     return '<div class="mk-chat comp"><button class="crece-btn" onclick="abrirMkChat(' + c.id + ')">' + mkFoto(c) +
