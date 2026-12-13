@@ -397,8 +397,8 @@
   .login form { width:100%; max-width:360px; display:flex; flex-direction:column; gap:10px; margin-top:8px; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="api.js?v=8"></script>
-<script src="../menu/menu.js?v=3"></script>
+<script src="api.js?v=9"></script>
+<script src="../menu/menu.js?v=4"></script>
 <script>MenuVPS.base = '../menu/';</script>
 
 <script>
@@ -1533,6 +1533,7 @@ function borrarPerdida(fila, motivo, d) {
 
 // ===================== STOCK =====================
 function pintarStock() {
+  if (V.maleta === CASA) { pintarCasa(); return; }
   if (V.maleta && D.maletas) { pintarMaleta(); return; }
   var s = D.stock;
   var h = cabeza('Stock', s.hayConteo ? 'Piezas al día con tus ventas' : 'Todavía sin conteo');
@@ -1674,11 +1675,64 @@ function haceDias(iso) {
 }
 function maletasHtml() {
   if (!D.maletas || !D.maletas.length) return '';
+  var casa = enCasa().reduce(function (a, x) { return a + x.piezas; }, 0);
   return '<h2>Maletas</h2><div class="maletas">' + D.maletas.map(function (m, i) {
     var v = m.vendio.reduce(function (a, x) { return a + x.piezas; }, 0);
     return '<button class="maleta-card" onclick="abrirMaleta(' + i + ')"><small>🧳 ' + esc(m.nombre) + '</small><b>' + entero(m.piezas) + '</b> <span class="tenue">' + (m.piezas === 1 ? 'pieza' : 'piezas') + '</span>' +
       '<small>' + (!m.tiene ? 'Sin surtir todavía' : v ? 'Vendió ' + v + ' desde que la surtiste' : m.ultimoSurtido ? 'Surtida ' + haceDias(m.ultimoSurtido) : '') + '</small></button>';
-  }).join('') + '</div>';
+  }).join('') + '<button class="maleta-card" onclick="abrirCasa()"><small>🏠 Tu casa</small><b>' + entero(casa) + '</b> <span class="tenue">' + (casa === 1 ? 'pieza' : 'piezas') + '</span>' +
+    '<small>Menú de mayoreo</small></button></div>';
+}
+// ===================== MENÚ DE MAYOREO (13 dic) =====================
+// Igual que el menú de las maletas, pero con lo que tienes en TU casa (sin rayados) y el precio de mayoreo.
+var CASA = '__casa', MENU_CASA = { clave:'', lista:[] };
+function enCasa() {
+  var r = [];
+  D.stock.modelos.forEach(function (mo) { mo.sabores.forEach(function (s) { if (s.casa > 0) r.push({ modelo:mo.nombre, sabor:s.sabor, piezas:s.casa }); }); });
+  return r;
+}
+// Precio de mayoreo por modelo: el que guardaste; si no, costo + $60 (lo que has cobrado en tus mayoreos).
+function precioMy(modelo) {
+  var P = D.config.preciosMayoreo || {};
+  for (var k in P) if (k.toLowerCase() === String(modelo).toLowerCase()) return Number(P[k]) || 0;
+  var c = costoDe(modelo); return c ? Math.round((c + 60) / 10) * 10 : 0;
+}
+function abrirCasa() { V.maleta = CASA; pintar(); window.scrollTo(0, 0); }
+function pintarCasa() {
+  var it = enCasa(), pz = it.reduce(function (a, x) { return a + x.piezas; }, 0);
+  var h = '<button class="volver" onclick="V.maleta=null;pintar();window.scrollTo(0,0)">' + svg('atras') + 'Stock</button>';
+  h += cabeza('Menú de mayoreo', 'Lo que tienes en tu casa · ' + entero(pz) + (pz === 1 ? ' pieza' : ' piezas'));
+  h += '<button class="btn sec" style="margin-bottom:12px" onclick="abrirPreciosMy()">Cambiar precios de mayoreo</button>';
+  h += '<div id="casa-menu"><div class="caja vacio">Armando el menú…</div></div>';
+  $('v-stock').innerHTML = h;
+  var est = it.map(function (x) { return { m:x.modelo, s:x.sabor, r:false }; }), pr = {};
+  it.forEach(function (x) { pr[x.modelo] = precioMy(x.modelo); });
+  var clave = JSON.stringify([est, pr]);
+  var poner = function () { var c = $('casa-menu'); if (c) MenuVPS.galeria(c, MENU_CASA.lista, { abajo:'calc(var(--nav) + var(--abajo))', aviso:function (t, ok) { toast(t, ok); } }); };
+  if (MENU_CASA.clave === clave) { poner(); return; }
+  MenuVPS.armar(est, { precios:pr }).then(function (lista) {
+    MenuVPS.soltar(MENU_CASA.lista); MENU_CASA = { clave:clave, lista:lista }; poner();
+  }, function (e) { var c = $('casa-menu'); if (c) c.innerHTML = '<div class="caja vacio">' + esc(msg(e)) + '</div>'; });
+}
+function abrirPreciosMy() {
+  var mods = D.stock.modelos.filter(function (m) { return m.piezas > 0 || (D.config.preciosMayoreo || {})[m.nombre] !== undefined; });
+  abrirHoja('<h3>Precios de mayoreo</h3><div class="tenue" style="margin-bottom:10px">Precio por pieza que sale en el menú. Déjalo en 0 para que ese menú salga sin precio.</div>' +
+    mods.map(function (m, i) {
+      return '<div class="renglon"><div class="crece">' + esc(m.nombre) + '<div class="tenue">costo ' + dinero(m.costo) + '</div></div>' +
+        '<input class="entrada num" style="width:110px;text-align:center" inputmode="numeric" id="pmy-' + i + '" data-modelo="' + esc(m.nombre) + '" value="' + precioMy(m.nombre) + '"></div>';
+    }).join('') +
+    '<div class="error-campo" id="pmy-error"></div><div style="margin-top:18px"><button class="btn" id="pmy-b" onclick="guardarPreciosMy()">Guardar precios</button><button class="btn sec" onclick="cerrarHoja()">Cancelar</button></div>');
+}
+function guardarPreciosMy() {
+  var o = JSON.parse(JSON.stringify(D.config.preciosMayoreo || {})), mal = '';
+  document.querySelectorAll('[id^="pmy-"][data-modelo]').forEach(function (e) {
+    var v = String(e.value).replace(/[^\d]/g, '');
+    if (v === '' && String(e.value).trim() !== '') mal = 'Revisa el precio de ' + e.dataset.modelo;
+    o[e.dataset.modelo] = Number(v) || 0;
+  });
+  if (mal) { $('pmy-error').textContent = mal; return; }
+  var b = $('pmy-b'); b.disabled = true; b.textContent = 'Guardando…';
+  servidor('preciosMayoreo', [o], function () { cerrarHoja(); toast('Precios guardados'); }, function () { b.disabled = false; b.textContent = 'Guardar precios'; });
 }
 function abrirMaleta(i) { V.maleta = D.maletas[i].nombre; V.malSec = 'tiene'; V.malModo = null; V.malSel = {}; pintar(); window.scrollTo(0, 0); }
 function listaPorModelo(items, fnDer) {
@@ -2104,6 +2158,7 @@ function pintarMayoreo() {
   var t = peds.reduce(function (s, p) { return { pz:s.pz + p.piezas, tot:s.tot + p.total, g:s.g + p.ganancia }; }, { pz:0, tot:0, g:0 });
   h += '<div class="resumen-dia"><div><small>Piezas</small><b>' + entero(t.pz) + '</b></div><div><small>Cobrado</small><b>' + dinero(t.tot) + '</b></div><div><small>Ganancia</small><b>' + dinero(t.g) + '</b></div></div>';
   h += '<button class="btn" style="margin-top:12px" onclick="abrirMayoreo()">Nuevo pedido de mayoreo</button>';
+  h += '<button class="btn sec" style="margin-top:8px" onclick="irTab(\'stock\');abrirCasa()">Menú de mayoreo</button>';
   h += peds.length ? peds.slice().reverse().map(function (p) {
     var f = p.dia ? (D.dias[p.dia - 1] || {}).etiqueta : '';
     return '<div class="caja" style="margin-top:10px"><div class="fila"><b>' + esc(f || 'Pedido') + '</b><b class="num">' + dinero(p.total) + '</b></div><div class="tenue">' + p.piezas + ' piezas · ganancia ' + dinero(p.ganancia) + ' · restock ' + dinero(p.restock) + '</div>' +
@@ -2128,7 +2183,7 @@ function guardarFilasMy() {
 function myEscoger(i, nombre) {
   guardarFilasMy();
   var precios = leerLocal('myPrecios') || {};
-  MY.modelos[i] = { modelo:nombre, precio:precios[nombre] || '', sabores:disponibles(nombre, null), cant:{} };
+  MY.modelos[i] = { modelo:nombre, precio:precios[nombre] || precioMy(nombre) || '', sabores:disponibles(nombre, null), cant:{} };
   pintarFormMayoreo();
 }
 function myMas(i, k, delta) {

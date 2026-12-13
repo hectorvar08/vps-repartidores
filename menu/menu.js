@@ -51,6 +51,20 @@
     ctx.drawImage(t.c, t.x, t.y, t.w, t.h, x + f.ex, y + f.ec - f.eh / 2, dw, f.eh);
     return f.ex + dw - f.eh / 2;
   }
+  function precioDe(PR, modelo) {
+    for (var k in PR) if (low(k) === low(modelo)) { var n = Math.round(Number(PR[k]) || 0); return n > 0 ? n : 0; }
+    return 0;
+  }
+  // Precio con los números sacados de Canva (misma letra, tamaño y espacio): centrado como el de la base.
+  function ponerPrecio(ctx, hoja, P, top, txt) {
+    var ch = txt.split('').filter(function (c) { return P.g[c]; });
+    var W = ch.reduce(function (a, c) { return a + P.g[c].a; }, 0) - P.ls, x = P.cx - W / 2, y = top + P.dy + P.oy;
+    ch.forEach(function (c) {
+      var g = P.g[c];
+      ctx.drawImage(hoja, g.sx, 0, g.sw, P.h, Math.round(x + g.l + g.dx), Math.round(y), g.sw, P.h);
+      x += g.a;
+    });
+  }
   function aBlob(c, tipo, q) { return new Promise(function (ok, no) { c.toBlob(function (b) { b ? ok(b) : no(new Error('No se pudo armar la imagen')); }, tipo, q); }); }
   function nombreArchivo(modelo) { return 'Menu ' + String(modelo).replace(/[^\w ]+/g, '').trim() + '.jpg'; }
 
@@ -63,8 +77,10 @@
     },
     // estados: [{ m: modelo, s: sabor, r: true si va rayado }] (solo sabores que hay en algún lado).
     // Regresa [{ modelo, blob (jpg), url, archivo }] en el orden de los menús. Modelos sin sabores, o con todos rayados, no salen.
-    armar: function (estados) {
-      var B = MenuVPS.base;
+    // 13 dic, menú de MAYOREO: op = { precios: { modelo: precio } }. Usa la base sin precio (base-sin.jpg) y le pone
+    // el precio de mayoreo con los mismos números de Canva (menu/precio.png); precio vacío o 0 = sin precio.
+    armar: function (estados, op) {
+      var B = MenuVPS.base, PR = op && op.precios ? op.precios : null;
       return MenuVPS.manifiesto().then(function (man) {
         var raya = {};
         estados.forEach(function (e) { raya[low(e.m) + '|' + low(e.s)] = !!e.r; });
@@ -74,11 +90,14 @@
           // 11 dic: si TODOS sus sabores van rayados (el repartidor no trae nada de ese modelo), el menú no sale.
           if (vis.every(function (f) { return raya[low(m.modelo) + '|' + low(f.sabor)]; })) return null;
           var q = man.v ? '?v=' + man.v : '';
-          var srcs = [B + m.dir + '/base.jpg' + q, B + m.dir + '/sabores.png' + q].concat(vis.map(function (f) { return B + m.dir + '/' + f.img + q; }));
+          var precio = PR ? precioDe(PR, m.modelo) : 0;
+          var srcs = [B + m.dir + (PR ? '/base-sin.jpg' : '/base.jpg') + q, B + m.dir + '/sabores.png' + q].concat(vis.map(function (f) { return B + m.dir + '/' + f.img + q; }));
+          if (precio) srcs.push(B + man.precio.img + q);
           return Promise.all(srcs.map(img)).then(function (ims) {
             var c = document.createElement('canvas'); c.width = man.w; c.height = man.h;
             var ctx = c.getContext('2d');
             ctx.drawImage(ims[0], 0, 0, man.w, man.h);
+            if (precio) ponerPrecio(ctx, ims[ims.length - 1], man.precio, m.pt, '$' + precio);
             // Igual que en Canva: el bloque SABORES + lista queda centrado donde estaba.
             var L = m.L, n0 = m.list.n0, g = m.list.top - m.sab.top, n = vis.length;
             var centro2 = m.sab.top + m.list.top + (n0 - 1) * L + m.c;
