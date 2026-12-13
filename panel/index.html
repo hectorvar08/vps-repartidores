@@ -214,11 +214,11 @@
 
   /* Navegación estilo Instagram: barra flotante de vidrio con burbuja que se desliza (9 dic) */
   nav { position:fixed; left:0; right:0; bottom:max(10px, calc(var(--abajo) - 8px)); z-index:6; pointer-events:none; }
-  nav .tabs { pointer-events:auto; position:relative; width:min(calc(100% - 36px), 430px); margin:0 auto; height:62px; padding:0 5px; border-radius:31px; display:grid; grid-template-columns:repeat(5,1fr);
+  nav .tabs { pointer-events:auto; position:relative; width:min(calc(100% - 36px), 430px); margin:0 auto; height:62px; padding:0 5px; border-radius:31px; display:grid; grid-template-columns:repeat(6,1fr);
     background:rgba(255,255,255,.68); backdrop-filter:blur(22px) saturate(180%); -webkit-backdrop-filter:blur(22px) saturate(180%);
     border:1px solid rgba(255,255,255,.75); box-shadow:0 10px 30px rgba(30,33,50,.14), 0 1px 3px rgba(30,33,50,.08), inset 0 1px 0 rgba(255,255,255,.9);
     touch-action:none; -webkit-user-select:none; user-select:none; --i:0; }
-  nav .burbuja { position:absolute; top:5px; bottom:5px; left:5px; width:calc((100% - 10px) / 5); transform:translateX(calc(var(--i) * 100%)); transition:transform .5s cubic-bezier(.3,1.35,.45,1); pointer-events:none; }
+  nav .burbuja { position:absolute; top:5px; bottom:5px; left:5px; width:calc((100% - 10px) / 6); transform:translateX(calc(var(--i) * 100%)); transition:transform .5s cubic-bezier(.3,1.35,.45,1); pointer-events:none; }
   nav .burbuja i { position:absolute; inset:0 3px; border-radius:26px; background:var(--pitaya-suave); box-shadow:inset 0 0 0 1px rgba(217,58,118,.08); transition:transform .25s cubic-bezier(.3,1.4,.5,1), background .2s; }
   nav .tabs.arrastra .burbuja { transition:none; }
   nav .tabs.presionado .burbuja i { transform:scale(1.14, 1.1); background:rgba(217,58,118,.16); box-shadow:inset 0 0 0 1px rgba(255,255,255,.7), 0 6px 18px rgba(217,58,118,.18); }
@@ -354,6 +354,58 @@
   .cargando-total .rueda { width:36px; height:36px; border-radius:50%; border:3px solid var(--capa2); border-top-color:var(--pitaya); animation:gira .8s linear infinite; margin:0 auto; }
 
   @media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; } }
+  /* Marketplace (13 dic): chats como los de Marketplace + revisión de confianza */
+  .mk-filtros { display:flex; gap:8px; margin:0 0 14px; }
+  .mk-filtros button { min-height:38px; padding:6px 14px; border-radius:20px; background:var(--capa2); font-weight:700; font-size:14px; }
+  .mk-filtros button.sel { background:var(--texto); color:#fff; }
+  .mk-lista { background:var(--capa); border-radius:var(--r); box-shadow:var(--sombra); overflow:hidden; }
+  .mk-chat { display:flex; align-items:center; gap:12px; width:100%; text-align:left; padding:10px 14px; min-height:76px; border-top:1px solid var(--linea); }
+  .mk-chat:first-child { border-top:none; }
+  .mk-chat:active { background:var(--capa2); }
+  .mk-foto { position:relative; flex:none; width:56px; height:56px; border-radius:12px; background:var(--capa2); overflow:visible; }
+  .mk-foto img { width:56px; height:56px; object-fit:cover; border-radius:12px; display:block; }
+  .mk-foto .ini { width:56px; height:56px; display:grid; place-items:center; font-weight:800; font-size:20px; color:var(--suave); }
+  .mk-foto .punto { position:absolute; right:-3px; bottom:-3px; width:16px; height:16px; border-radius:50%; border:3px solid var(--capa); }
+  .mk-chat .crece { flex:1; min-width:0; }
+  .mk-chat .tit { font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mk-chat .tit span { font-weight:600; color:var(--suave); }
+  .mk-chat .ult { font-size:14px; color:var(--tenue); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mk-chat .cuando { flex:none; font-size:12px; color:var(--tenue); align-self:flex-start; margin-top:4px; }
+  .mk-vacio { text-align:center; color:var(--suave); padding:40px 20px; }
+  .mk-top { display:flex; align-items:center; gap:12px; margin:4px 0 14px; }
+  .mk-top .crece { flex:1; min-width:0; }
+  .mk-top h2 { margin:0; color:var(--texto); font-size:20px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mk-top small { color:var(--suave); font-size:14px; }
+  .mk-riesgo { border-radius:var(--r); padding:16px; color:#fff; margin-bottom:12px; }
+  .mk-riesgo .t { font-family:Sora, sans-serif; font-size:22px; font-weight:700; line-height:1.2; }
+  .mk-riesgo .s { font-size:14px; opacity:.92; margin-top:2px; }
+  .mk-riesgo .rayas { display:flex; gap:5px; margin-top:12px; }
+  .mk-riesgo .rayas i { flex:1; height:7px; border-radius:4px; background:rgba(255,255,255,.32); }
+  .mk-riesgo .rayas i.si { background:#fff; }
+  .mk-checks { background:var(--capa); border-radius:var(--r); box-shadow:var(--sombra); overflow:hidden; margin-bottom:12px; }
+  .mk-check { display:flex; align-items:center; gap:12px; width:100%; text-align:left; padding:12px 14px; min-height:62px; border-top:1px solid var(--linea); }
+  .mk-check:first-child { border-top:none; }
+  .mk-check .palo { flex:none; width:30px; height:30px; border-radius:50%; border:2px solid #CDD0DC; display:grid; place-items:center; transition:transform .2s cubic-bezier(.3,1.5,.5,1), background .15s; }
+  .mk-check.si .palo { background:var(--agua); border-color:var(--agua); transform:scale(1.06); }
+  .mk-check .palo svg { display:block; margin:0; position:static; width:18px; height:18px; stroke:#fff; opacity:0; }
+  .mk-check.si .palo svg { opacity:1; }
+  .mk-check b { display:block; }
+  .mk-check small { color:var(--suave); font-size:13px; }
+  .mk-num { display:flex; gap:8px; padding:0 14px 12px; }
+  .mk-num .entrada { min-height:44px; font-size:16px; }
+  .mk-num a { flex:none; display:grid; place-items:center; padding:0 14px; border-radius:12px; background:#25D366; color:#fff; font-weight:800; text-decoration:none; font-size:14px; }
+  .mk-notas { background:var(--capa); border-radius:var(--r); box-shadow:var(--sombra); padding:12px; margin-bottom:12px; }
+  .mk-notas .vacio { color:var(--tenue); font-size:14px; text-align:center; padding:8px 0; }
+  .mk-burbuja { margin:6px 0 6px auto; max-width:82%; width:fit-content; background:var(--pitaya); color:#fff; padding:8px 12px; border-radius:18px 18px 4px 18px; font-size:15px; }
+  .mk-burbuja small { display:block; font-size:11px; opacity:.8; text-align:right; margin-top:2px; }
+  .mk-escribe { display:flex; gap:8px; margin-top:10px; }
+  .mk-escribe .entrada { min-height:44px; border-radius:22px; font-size:16px; }
+  .mk-escribe button { flex:none; width:44px; height:44px; border-radius:50%; background:var(--pitaya); display:grid; place-items:center; }
+  .mk-escribe svg { width:20px; height:20px; stroke:#fff; }
+  .mk-fin { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+  .mk-fin button { min-height:50px; border-radius:14px; font-weight:800; }
+  .mk-fin .v { background:var(--agua); color:#fff; }
+  .mk-fin .c { background:var(--capa2); color:var(--texto); }
 </style>
 </head>
 <body>
@@ -364,10 +416,11 @@
   <section class="vista" id="v-pendientes"></section>
   <section class="vista" id="v-dias"></section>
   <section class="vista" id="v-stock"></section>
+  <section class="vista" id="v-market"></section>
   <section class="vista" id="v-mas"></section>
 </main>
 
-<button class="flotante" id="flotante" style="display:none" onclick="abrirVenta()">
+<button class="flotante" id="flotante" style="display:none" >
   <svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Venta
 </button>
 
@@ -421,6 +474,7 @@ var ICON = {
   repartidor:'<circle cx="7" cy="17" r="2.5"/><circle cx="17" cy="17" r="2.5"/><path d="M9.5 17h5M4.5 17V9h9l3 4h3v4"/>',
   mayoreo:'<rect x="3" y="11" width="8" height="8" rx="1"/><rect x="13" y="11" width="8" height="8" rx="1"/><rect x="8" y="3" width="8" height="8" rx="1"/>',
   progreso:'<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  market:'<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M8 10h8M8 13.5h5"/>',
   clientes:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>'
 };
 function svg(n, extra) { return '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ' + (extra || '') + '>' + ICON[n] + '</svg>'; }
@@ -510,7 +564,7 @@ function cabeza(titulo, sub) {
 }
 
 // ===================== Navegación =====================
-var TABS = [['hoy','Hoy'],['ventas','Ventas'],['pendientes','Pendientes'],['stock','Stock'],['mas','Más']];  // 11 dic: Ventas + Cierre diario = calendario
+var TABS = [['hoy','Hoy'],['ventas','Ventas'],['pendientes','Pendientes'],['stock','Stock'],['market','Marketplace'],['mas','Más']];  // 13 dic: + Marketplace  // 11 dic: Ventas + Cierre diario = calendario
 $('tabs').insertAdjacentHTML('beforeend', TABS.map(function (t) {
   return '<button id="tab-' + t[0] + '" aria-label="' + t[1] + '" onclick="tocarTab(\'' + t[0] + '\')">' + svg(t[0]) + '</button>';
 }).join(''));
@@ -518,7 +572,7 @@ V.scrolls = {};
 function idxTab(t) { for (var i = 0; i < TABS.length; i++) if (TABS[i][0] === t) return i; return 0; }
 function irTab(t, sub) {
   V.scrolls[V.tab] = window.scrollY;
-  V.tab = t; V.sub = sub || null; V.conteo = false; V.maleta = null; V.malModo = null; V.malSel = {};
+  V.tab = t; V.sub = sub || null; V.mk = null; V.conteo = false; V.maleta = null; V.malModo = null; V.malSel = {};
   pintar(); window.scrollTo(0, 0);
 }
 // Tocar una pestaña de abajo: si ya estás en ella sube hasta arriba; si no, regresa a donde ibas (como Instagram).
@@ -558,7 +612,7 @@ function moverBurbuja(i, sinEstirar) {
 (function () {
   var S = null, OCUP = false;
   function bloqueado(el) {
-    if (!D || OCUP || ZOCUP || V.conteo || V.malModo || $('hoja').classList.contains('abierta')) return true;
+    if (!D || OCUP || ZOCUP || V.conteo || V.malModo || V.mk || $('hoja').classList.contains('abierta')) return true;
     for (; el && el !== document.body; el = el.parentElement) {
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.closest && el.closest('nav')) return true;
       if (el.hasAttribute && el.hasAttribute('data-sin-deslizar')) return true;
@@ -572,11 +626,11 @@ function moverBurbuja(i, sinEstirar) {
     S.i = i; S.W = W; S.cur = cur; S.vec = {};
     [i - 1, i + 1].forEach(function (j) {
       var v = vista(j); if (!v) return;
-      var t = TABS[j][0], guardaSub = V.sub, guardaTab = V.tab, guardaMal = V.maleta, ny = V.scrolls[t] || 0;
+      var t = TABS[j][0], guardaSub = V.sub, guardaTab = V.tab, guardaMal = V.maleta, guardaMk = V.mk, ny = V.scrolls[t] || 0;
       v.style.cssText = 'display:block;position:absolute;left:16px;right:16px;top:' + (cur.offsetTop + sy - ny) + 'px;will-change:transform;';
-      V.tab = t; V.sub = null; V.maleta = null;
-      try { ({ hoy:pintarHoy, ventas:pintarVentas, pendientes:pintarPendientes, stock:pintarStock, mas:pintarMas })[t](); } catch (er) {}
-      V.tab = guardaTab; V.sub = guardaSub; V.maleta = guardaMal;
+      V.tab = t; V.sub = null; V.maleta = null; V.mk = null;
+      try { ({ hoy:pintarHoy, ventas:pintarVentas, pendientes:pintarPendientes, stock:pintarStock, market:pintarMarket, mas:pintarMas })[t](); } catch (er) {}
+      V.tab = guardaTab; V.sub = guardaSub; V.maleta = guardaMal; V.mk = guardaMk;
       if (window.scrollY !== sy) window.scrollTo(0, sy);
       S.vec[j] = { v:v, y:ny };
     });
@@ -625,7 +679,7 @@ function moverBurbuja(i, sinEstirar) {
       colocar(-dir * s.W, true); moverBurbuja(s.i + dir);
       setTimeout(function () {
         V.scrolls[V.tab] = window.scrollY;
-        V.tab = TABS[s.i + dir][0]; V.sub = null; V.conteo = false; V.maleta = null; V.malModo = null; V.malSel = {};
+        V.tab = TABS[s.i + dir][0]; V.sub = null; V.mk = null; V.conteo = false; V.maleta = null; V.malModo = null; V.malSel = {};
         limpiar(s); pintar(); window.scrollTo(0, dest.y); OCUP = false;
       }, 320);
     } else {
@@ -640,8 +694,10 @@ function pintar() {
   if (!D) return;
   TABS.forEach(function (t) { $('tab-' + t[0]).classList.toggle('activa', V.tab === t[0]); $('v-' + t[0]).classList.toggle('activa', V.tab === t[0]); });
   moverBurbuja(idxTab(V.tab));
-  $('flotante').style.display = V.tab === 'hoy' || (V.tab === 'ventas' && !V.cal) ? 'flex' : 'none';
-  ({ hoy:pintarHoy, ventas:pintarVentas, pendientes:pintarPendientes, stock:pintarStock, mas:pintarMas })[V.tab]();
+  $('flotante').style.display = V.tab === 'hoy' || (V.tab === 'ventas' && !V.cal) || (V.tab === 'market' && !V.mk) ? 'flex' : 'none';
+  $('flotante').innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>' + (V.tab === 'market' ? 'Nuevo chat' : 'Venta');
+  $('flotante').onclick = V.tab === 'market' ? abrirNuevoChat : abrirVenta;
+  ({ hoy:pintarHoy, ventas:pintarVentas, pendientes:pintarPendientes, stock:pintarStock, market:pintarMarket, mas:pintarMas })[V.tab]();
 }
 
 // ===================== HOY =====================
@@ -2433,6 +2489,164 @@ function abrirAnotarProgreso() {
 function guardarAnotarProgreso() {
   var b = $('pg-b'); b.disabled = true; b.textContent = 'Guardando…';
   servidor('progresoAnotar', [$('pg-seg').value, $('pg-vis').value, $('pg-cli').value], function () { cerrarHoja(); toast('Guardado'); }, function () { b.disabled = false; b.textContent = 'Guardar'; });
+}
+
+// ===================== MARKETPLACE (13 dic) =====================
+// Chats como los de Marketplace: foto de la publicación + nombre de Facebook. Adentro, revisión de confianza.
+var MK = { chats: leerLocal('vps-mk') || [], cargado:false, cargando:false, filtro:'abierto' };
+var MK_CHECKS = [
+  ['perfil', 'Perfil normal', 'Su perfil de Facebook se ve normal'],
+  ['pide', 'Pide algo normal', '1 o 2 piezas, nada raro'],
+  ['numero', 'Número 686', 'Su número empieza con 686'],
+  ['ubicacion', 'Ubicación en tiempo real', 'Te la pasó por WhatsApp']
+];
+function mkRiesgo(c) {
+  var si = MK_CHECKS.filter(function (k) { return c.checks && c.checks[k[0]]; }).length, faltan = MK_CHECKS.length - si;
+  if (!faltan) return { n:si, t:'Todo normal', s:'Pasó toda la revisión', color:'var(--agua)' };
+  if (faltan === 1) return { n:si, t:'Cuidado', s:'Le falta 1 palomita', color:'var(--ambar)' };
+  return { n:si, t:'Alto riesgo', s:'Le faltan ' + faltan + ' palomitas', color:'var(--rojo)' };
+}
+function mkHace(iso) {
+  var m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (m < 1) return 'ahorita'; if (m < 60) return m + ' min'; var h = Math.round(m / 60); if (h < 24) return h + ' h';
+  var d = Math.round(h / 24); return d === 1 ? 'ayer' : d + ' d';
+}
+function mkCargar() {
+  if (MK.cargando) return; MK.cargando = true;
+  sb.from('mk_chats').select('*').order('actualizado', { ascending:false }).then(function (r) {
+    MK.cargando = false;
+    if (r.error) { toast('Chats: ' + r.error.message, false); return; }
+    MK.chats = r.data || []; MK.cargado = true; guardarLocal('vps-mk', MK.chats);
+    if (V.tab === 'market') pintarMarket();
+  });
+}
+function mkChat(id) { return MK.chats.filter(function (c) { return c.id === id; })[0]; }
+function mkGuardar(c, cambios) {
+  Object.keys(cambios).forEach(function (k) { c[k] = cambios[k]; });
+  c.actualizado = new Date().toISOString(); cambios.actualizado = c.actualizado;
+  guardarLocal('vps-mk', MK.chats);
+  sb.from('mk_chats').update(cambios).eq('id', c.id).then(function (r) { if (r.error) toast('No se guardó: ' + r.error.message, false); });
+}
+function mkFoto(c) {
+  var f = fotoModelo(c.publicacion);
+  return '<div class="mk-foto">' + (f ? '<img src="' + f + '" alt="">' : '<div class="ini">' + esc(String(c.nombre || '?').charAt(0).toUpperCase()) + '</div>') +
+    (c.estado === 'abierto' ? '<i class="punto" style="background:' + mkRiesgo(c).color + '"></i>' : '') + '</div>';
+}
+function pintarMarket() {
+  if (!MK.cargado) mkCargar();
+  if (V.mk) { pintarMkChat(); return; }
+  var cuenta = { abierto:0, vendido:0, cayo:0 };
+  MK.chats.forEach(function (c) { cuenta[c.estado] = (cuenta[c.estado] || 0) + 1; });
+  var lista = MK.chats.filter(function (c) { return c.estado === MK.filtro; });
+  var h = cabeza('Marketplace', cuenta.abierto + (cuenta.abierto === 1 ? ' chat abierto' : ' chats abiertos'));
+  h += '<div class="mk-filtros">' + [['abierto','Abiertos'],['vendido','Vendidos'],['cayo','Se cayeron']].map(function (f) {
+    return '<button class="' + (MK.filtro === f[0] ? 'sel' : '') + '" onclick="MK.filtro=\'' + f[0] + '\';pintarMarket()">' + f[1] + (cuenta[f[0]] ? ' · ' + cuenta[f[0]] : '') + '</button>';
+  }).join('') + '</div>';
+  if (!lista.length) {
+    h += '<div class="mk-vacio">' + (!MK.cargado && !MK.chats.length ? 'Cargando chats…' : MK.filtro === 'abierto' ? 'Sin chats abiertos.<br>Toca <b>+ Nuevo chat</b> cuando alguien te escriba.' : 'Nada por aquí todavía.') + '</div>';
+  } else {
+    h += '<div class="mk-lista">' + lista.map(function (c) {
+      var ult = c.notas && c.notas.length ? c.notas[c.notas.length - 1].txt : c.estado === 'abierto' ? mkRiesgo(c).t + ' · ' + mkRiesgo(c).n + ' de ' + MK_CHECKS.length + ' palomitas' : c.estado === 'vendido' ? 'Vendido' : 'Se cayó' + (c.motivo ? ': ' + c.motivo : '');
+      return '<button class="mk-chat" onclick="abrirMkChat(' + c.id + ')">' + mkFoto(c) +
+        '<div class="crece"><div class="tit">' + esc(c.nombre) + (c.publicacion ? ' <span>· ' + esc(c.publicacion) + '</span>' : '') + '</div><div class="ult">' + esc(ult) + '</div></div>' +
+        '<div class="cuando">' + mkHace(c.actualizado) + '</div></button>';
+    }).join('') + '</div>';
+  }
+  h += '<div style="height:90px"></div>';
+  $('v-market').innerHTML = h;
+}
+function abrirMkChat(id) { V.scrolls.market = window.scrollY; V.mk = id; pintar(); window.scrollTo(0, 0); }
+function cerrarMkChat() { V.mk = null; pintar(); window.scrollTo(0, V.scrolls.market || 0); }
+var CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function pintarMkChat() {
+  var c = mkChat(V.mk); if (!c) { V.mk = null; pintarMarket(); return; }
+  var r = mkRiesgo(c), tel = String(c.telefono || '').replace(/\D/g, '');
+  var h = '<button class="volver" onclick="cerrarMkChat()">' + svg('atras') + 'Chats</button>';
+  h += '<div class="mk-top">' + mkFoto(c) + '<div class="crece"><h2>' + esc(c.nombre) + '</h2><small>' + esc(c.publicacion || 'Sin publicación') + ' · desde ' + mkHace(c.creado) + '</small></div>' +
+    '<button class="tenue" style="min-height:44px;padding:0 4px;font-weight:700" onclick="editarMkChat()">Editar</button></div>';
+  if (c.estado !== 'abierto') h += '<div class="pill ' + (c.estado === 'vendido' ? 'agua' : 'rojo') + '" style="margin-bottom:12px">' + (c.estado === 'vendido' ? 'Vendido' : 'Se cayó' + (c.motivo ? ': ' + esc(c.motivo) : '')) + '</div>';
+  h += '<div class="mk-riesgo" style="background:' + r.color + '"><div class="t">' + r.t + '</div><div class="s">' + r.s + '</div><div class="rayas">' +
+    MK_CHECKS.map(function (k, i) { return '<i class="' + (i < r.n ? 'si' : '') + '"></i>'; }).join('') + '</div></div>';
+  h += '<div class="mk-checks">' + MK_CHECKS.map(function (k) {
+    var si = c.checks && c.checks[k[0]];
+    var fila = '<button class="mk-check' + (si ? ' si' : '') + '" onclick="mkTocar(\'' + k[0] + '\')"><span class="palo">' + CHECK_SVG + '</span><span><b>' + k[1] + '</b><small>' + k[2] + '</small></span></button>';
+    if (k[0] === 'numero') fila += '<div class="mk-num"><input class="entrada" type="tel" inputmode="tel" placeholder="Su número" value="' + esc(c.telefono || '') + '" onchange="mkNumero(this.value)">' +
+      (tel.length >= 10 ? '<a href="https://wa.me/' + (tel.length === 10 ? '52' + tel : tel) + '" target="_blank" rel="noopener">WhatsApp</a>' : '') + '</div>';
+    return fila;
+  }).join('') + '</div>';
+  h += '<div class="mk-notas" data-sin-deslizar>' + (c.notas && c.notas.length ? c.notas.map(function (n) {
+    return '<div class="mk-burbuja">' + esc(n.txt) + '<small>' + mkHace(n.t) + '</small></div>';
+  }).join('') : '<div class="vacio">Anota aquí cómo va: "dijo que a las 8", "ya pagó"…</div>') +
+    '<div class="mk-escribe"><input class="entrada" id="mk-nota" placeholder="Escribe una nota" enterkeyhint="send" onkeydown="if(event.key===\'Enter\')mkNota()"><button aria-label="Enviar" onclick="mkNota()"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div></div>';
+  h += c.estado === 'abierto'
+    ? '<div class="mk-fin"><button class="v" onclick="mkEstado(\'vendido\')">Vendido</button><button class="c" onclick="mkCayo()">Se cayó</button></div>'
+    : '<button class="btn sec" onclick="mkEstado(\'abierto\')">Volver a abrir</button>';
+  h += '<button class="btn peligro" onclick="mkBorrar()">Borrar chat</button><div style="height:90px"></div>';
+  $('v-market').innerHTML = h;
+}
+function mkTocar(k) {
+  var c = mkChat(V.mk), ch = Object.assign({}, c.checks || {}); ch[k] = !ch[k];
+  if (navigator.vibrate) navigator.vibrate(8);
+  mkGuardar(c, { checks:ch }); pintarMkChat();
+}
+function es686(t) { var d = String(t || '').replace(/\D/g, '').replace(/^52/, '').replace(/^1(?=686)/, ''); return /^686\d{7}$/.test(d); }
+function mkNumero(v) {
+  var c = mkChat(V.mk), ch = Object.assign({}, c.checks || {}), t = v.trim();
+  if (t) ch.numero = es686(t);
+  mkGuardar(c, { telefono:t || null, checks:ch }); pintarMkChat();
+  if (t && !ch.numero) toast('Ese número no es 686', false);
+}
+function mkNota() {
+  var i = $('mk-nota'), t = i.value.trim(); if (!t) return;
+  var c = mkChat(V.mk), n = (c.notas || []).concat([{ t:new Date().toISOString(), txt:t }]);
+  mkGuardar(c, { notas:n }); pintarMkChat(); setTimeout(function () { var x = $('mk-nota'); if (x) x.focus(); }, 30);
+}
+function mkEstado(e, motivo) {
+  var c = mkChat(V.mk); mkGuardar(c, { estado:e, motivo:motivo || null });
+  if (e !== 'abierto') { MK.filtro = 'abierto'; toast(e === 'vendido' ? 'Vendido' : 'Se cayó'); cerrarMkChat(); } else pintarMkChat();
+}
+var MK_MOTIVOS = ['Ya no contestó', 'Se le hizo caro', 'Muy lejos', 'Se veía sospechoso', 'No tenía el sabor', 'Otro'];
+function mkCayo() {
+  abrirHoja('<h3>¿Por qué se cayó?</h3><div class="chips" style="margin-top:14px">' + MK_MOTIVOS.map(function (m) {
+    return '<button class="chip" onclick="cerrarHoja();mkEstado(\'cayo\',\'' + m + '\')">' + m + '</button>';
+  }).join('') + '</div>');
+}
+function mkBorrar() {
+  var c = mkChat(V.mk);
+  abrirHoja('<h3>¿Borrar el chat de ' + esc(c.nombre) + '?</h3><p class="tenue">Se quita de la lista para siempre.</p><button class="btn" style="background:var(--rojo)" onclick="mkBorrarSi()">Sí, borrar</button><button class="btn sec" onclick="cerrarHoja()">Cancelar</button>');
+}
+function mkBorrarSi() {
+  var id = V.mk; cerrarHoja();
+  MK.chats = MK.chats.filter(function (c) { return c.id !== id; }); guardarLocal('vps-mk', MK.chats); cerrarMkChat();
+  sb.from('mk_chats').delete().eq('id', id).then(function (r) { if (r.error) { toast('No se borró: ' + r.error.message, false); mkCargar(); } });
+}
+// Nuevo chat / editar: nombre de Facebook + de qué publicación te habló
+var MKN = null;
+function hojaMkChat(titulo, boton) {
+  var mods = modelosVenta();
+  abrirHoja('<h3>' + titulo + '</h3>' +
+    '<div class="campo"><label for="mk-nom">Nombre de Facebook</label><input class="entrada" id="mk-nom" autocomplete="off" value="' + esc(MKN.nombre) + '" placeholder="Como sale en Marketplace"></div>' +
+    '<div class="campo"><span class="lbl">¿De qué publicación te habló?</span>' + fotosHtml(mods, MKN.publicacion, 'mkPub') + '</div>' +
+    '<div class="campo"><label for="mk-otra">U otra publicación</label><input class="entrada" id="mk-otra" value="' + esc(mods.indexOf(MKN.publicacion) < 0 ? MKN.publicacion || '' : '') + '" placeholder="Ej. Combo 2 piezas" oninput="MKN.publicacion=this.value"></div>' +
+    '<div style="margin-top:20px"><button class="btn" onclick="mkGuardarNuevo()">' + boton + '</button></div>');
+}
+function mkPub(i) { MKN.nombre = $('mk-nom').value; var m = modelosVenta()[i]; MKN.publicacion = MKN.publicacion === m ? '' : m; var y = $('hoja').scrollTop; hojaMkChat(MKN.edita ? 'Editar chat' : 'Nuevo chat', MKN.edita ? 'Guardar' : 'Crear chat'); $('hoja').scrollTop = y; }
+function abrirNuevoChat() { MKN = { nombre:'', publicacion:'' }; hojaMkChat('Nuevo chat', 'Crear chat'); setTimeout(function () { $('mk-nom').focus(); }, 300); }
+function editarMkChat() { var c = mkChat(V.mk); MKN = { edita:c.id, nombre:c.nombre, publicacion:c.publicacion || '' }; hojaMkChat('Editar chat', 'Guardar'); }
+function mkGuardarNuevo() {
+  var nom = $('mk-nom').value.trim(), pub = String(MKN.publicacion || '').trim() || null;
+  if (!nom) { toast('Falta el nombre', false); return; }
+  cerrarHoja();
+  if (MKN.edita) { mkGuardar(mkChat(MKN.edita), { nombre:nom, publicacion:pub }); pintarMkChat(); return; }
+  var tmp = { id:-Date.now(), nombre:nom, publicacion:pub, telefono:null, checks:{}, notas:[], estado:'abierto', creado:new Date().toISOString(), actualizado:new Date().toISOString() };
+  MK.chats.unshift(tmp); MK.filtro = 'abierto'; V.mk = tmp.id; pintar(); window.scrollTo(0, 0);
+  sb.from('mk_chats').insert({ nombre:nom, publicacion:pub }).select().single().then(function (r) {
+    if (r.error) { toast('No se guardó: ' + r.error.message, false); MK.chats = MK.chats.filter(function (c) { return c !== tmp; }); V.mk = null; pintar(); return; }
+    var cambios = { checks:tmp.checks, notas:tmp.notas, telefono:tmp.telefono, estado:tmp.estado, motivo:tmp.motivo || null };
+    tmp.id = r.data.id; tmp.creado = r.data.creado; if (V.mk < 0) V.mk = tmp.id;
+    guardarLocal('vps-mk', MK.chats);
+    if (Object.keys(tmp.checks).length || tmp.notas.length || tmp.telefono || tmp.estado !== 'abierto') sb.from('mk_chats').update(cambios).eq('id', tmp.id).then(function () {});
+  });
 }
 
 // ===================== Hoja (bottom sheet) =====================
