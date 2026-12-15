@@ -1,6 +1,6 @@
 // Guarda la app en el cel para que abra aunque no haya señal.
 // Al cambiar algo de la app, sube el número de VERSION para que los celulares bajen lo nuevo.
-var VERSION = 'vps-ventas-20';
+var VERSION = 'vps-ventas-21';
 var ARCHIVOS = ['./', 'index.html', 'manifest.json', 'icono-180.png', 'icono-192.png', 'icono-512.png', 'menu/menu.js?v=3'];
 
 self.addEventListener('install', function (e) {

@@ -57,6 +57,10 @@
   .paso { color:var(--suave); font-size:15px; font-weight:700; margin-top:8px; }
   .venta { padding:12px 0; border-top:1px solid var(--linea); }
   .venta:first-child { border-top:none; }
+  .prog { border-left:4px solid var(--pitaya); }
+  .prog-fila { display:flex; justify-content:space-between; align-items:baseline; gap:10px; padding:10px 0; border-top:1px solid var(--linea); }
+  .prog-fila:first-of-type { border-top:none; }
+  .prog-fila span { color:var(--pitaya); font-weight:700; font-size:14px; text-align:right; }
   .pend { color:var(--tenue); font-style:italic; }
   .com { color:var(--verde); font-weight:700; }
   input { width:100%; font:inherit; font-size:22px; padding:14px; border-radius:12px; border:1px solid var(--linea); background:var(--tarjeta); color:var(--texto); margin-top:10px; box-shadow:var(--sombra); }
@@ -153,6 +157,7 @@
       <button class="atras" onclick="actualizar(true)">↻</button>
     </div>
     <div class="suave" id="dia"></div>
+    <div id="programadas"></div>
     <div class="caja">
       <div class="fila">
         <div><div class="suave">Ventas de hoy</div><div class="grande" id="n-ventas">0</div></div>
@@ -474,7 +479,8 @@
     ventas.sort(function (a, b) { return Date.parse(a._hora) - Date.parse(b._hora); });
     var des = null, ult = ventas.filter(function (v) { return v._reg; }).pop();
     if (ult) { var seg = FIJO.segDeshacer - (Date.now() - Date.parse(ult._hora)) / 1000; if (seg > 0) des = { id:ult._reg, segundos:Math.floor(seg), modelo:ult.modelo, sabor:ult.sabor }; }
-    return { dia:etiquetaDia(h.dia), ventas:ventas, comision:Number(h.comision) || 0, pendientes:h.pendientes || 0, deshacer:des };
+    return { dia:etiquetaDia(h.dia), ventas:ventas, comision:Number(h.comision) || 0, pendientes:h.pendientes || 0, deshacer:des,
+             programadas:(h.programadas || []).map(function (e) { return { cliente:e.cliente || '', hora:e.hora || '' }; }) };
   }
   var FUNCIONES = {
     catalogo:  function () { return ['rep_catalogo', {}, armarCat]; },
@@ -623,6 +629,10 @@
       .concat(pend.map(function (v) { return { v:v, local:true, falla:v.falla, error:v.error, otroDia:v.dia && v.dia !== hoyDia }; }));
     $('hola').textContent = 'Hola, ' + S.nombre + ' 👋';
     $('dia').textContent = 'Hoy: ' + hoyDia;
+    // 15 dic: entregas que Héctor dejó programadas para hoy (solo apodo y hora)
+    var prog = h.programadas || [];
+    $('programadas').innerHTML = prog.length ? '<div class="caja prog"><div class="paso" style="margin:0 0 4px">📅 Entregas programadas para hoy</div>' +
+      prog.map(function (e) { return '<div class="prog-fila"><b>' + esc(e.cliente) + '</b>' + (e.hora ? '<span>' + esc(e.hora) + '</span>' : '') + '</div>'; }).join('') + '</div>' : '';
     var esTuya = function (v) { return v.tuya; };
     $('n-ventas').textContent = h.ventas.filter(function (v) { return !v.tuya; }).length + pendHoy.filter(function (v) { return !v.tuya; }).length;
     var tuyas = h.ventas.filter(esTuya).concat(pendHoy.filter(esTuya)), guarda = tuyas.reduce(function (s, v) { return s + Number(v.precio); }, 0);
