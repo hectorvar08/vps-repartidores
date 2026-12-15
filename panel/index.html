@@ -2632,7 +2632,7 @@ function guardarApodo() {
 
 // ===================== COFRE: números y carpetas (15 dic) =====================
 // Los números están revueltos en la base; aquí se ven solo después de poner tu código.
-var GRUPOS = [['Cliente','Cliente / Clienta'], ['Mayoreo','Mayoreo'], ['Angel','Angel (primo)'], ['Face','Face'], ['Market','Market y otros'], ['Conocidos','Conocidos'], ['Revisar','Por revisar'], ['Cli','Cli']];
+var GRUPOS = [['Apodar','Apodar'], ['Cliente','Cliente / Clienta'], ['Mayoreo','Mayoreo'], ['Angel','Angel (primo)'], ['Face','Face'], ['Market','Market y otros'], ['Conocidos','Conocidos'], ['Revisar','Por revisar'], ['Cli','Cli']];
 V.cofreG = null; V.cofreBusca = ''; V.cofreHay = null;
 function nomGrupo(g) { var x = GRUPOS.filter(function (y) { return y[0] === g; })[0]; return x ? x[1] : g; }
 function telBonito(t) {
@@ -2677,13 +2677,24 @@ function pintarListaCofre() {
   var numDe = function (a) { var m = String(a).match(/(\d+)/); return m ? Number(m[1]) : 1e9; };
   l.sort(function (a, b) { return numDe(a.apodo) - numDe(b.apodo) || (normal(a.apodo) < normal(b.apodo) ? -1 : 1); });
   window._cof = l;
-  $('lista-cofre').innerHTML = l.length ? l.slice(0, 400).map(function (c, i) {
+  var tip = !f && V.cofreG === 'Apodar' && l.length ? '<div class="caja tenue" style="font-size:14px">Toca <b>WhatsApp</b>: el apodo se copia solo. En el chat toca el número de arriba, <b>Guardar contacto</b> y pega el apodo. Luego aquí toca <b>Ya</b>.</div>' : '';
+  $('lista-cofre').innerHTML = l.length ? tip + l.slice(0, 400).map(function (c, i) {
     var d = String(c.tel).replace(/\D/g, '');
     return '<div class="caja" style="display:flex;align-items:center;gap:10px"><button type="button" style="flex:1;min-width:0;text-align:left" onclick="hojaContacto(' + i + ')"><b>' + esc(c.apodo) + '</b>' +
       '<div class="tenue">' + (c.tel ? esc(telBonito(c.tel)) : 'Sin número') + (f ? ' · ' + esc(nomGrupo(c.grupo)) : '') + '</div></button>' +
-      (d.length >= 10 ? '<a class="chip" style="flex:none;display:inline-flex;align-items:center;color:#1a8f4c;text-decoration:none" href="https://wa.me/' + d + '" target="_blank" rel="noopener">WhatsApp</a>' : '') + '</div>';
+      (d.length >= 10 ? '<a class="chip" style="flex:none;display:inline-flex;align-items:center;color:#1a8f4c;text-decoration:none" href="https://wa.me/' + d + '" target="_blank" rel="noopener"' + (c.grupo === 'Apodar' ? ' onclick="copiarApodo(' + i + ')"' : '') + '>WhatsApp</a>' : '') +
+      (c.grupo === 'Apodar' ? '<button type="button" class="chip" style="flex:none" onclick="yaApodado(' + i + ')">Ya</button>' : '') + '</div>';
   }).join('') + (l.length > 400 ? '<div class="tenue" style="text-align:center;padding:10px">Hay ' + l.length + '. Busca para encontrar más.</div>' : '') :
     '<div class="caja vacio">' + (f ? 'No encontré "' + esc(V.cofreBusca) + '".' : 'Carpeta vacía.') + '</div>';
+}
+// 15 dic: carpeta Apodar. WhatsApp copia el apodo para pegarlo al guardar el contacto; Ya lo pasa a Cli.
+function copiarApodo(i) {
+  var c = window._cof[i]; if (!c) return;
+  try { navigator.clipboard.writeText(c.apodo).then(function () { toast('Apodo copiado: pégalo al guardar el contacto'); }, function () {}); } catch (e) {}
+}
+function yaApodado(i) {
+  var c = window._cof[i]; if (!c) return;
+  COFRE.grupo(c.apodo, 'Cli').then(function () { toast(c.apodo + ' pasó a Cli'); pintarCofre(); }).catch(function (e) { toast(msg(e), false); });
 }
 function hojaCodigo(crear) {
   abrirHoja('<h3>' + (crear ? 'Crea tu código' : 'Tu código') + '</h3>' +
