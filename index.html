@@ -88,6 +88,7 @@
   .red.sin { display:block; background:var(--ambar-suave); color:var(--ambar); }
   .red.sube { display:block; background:var(--verde-suave); color:var(--verde); }
   .error-venta { color:var(--rojo); font-size:13px; font-weight:600; text-align:right; }
+  .fiado-tag { color:var(--ambar); font-size:13px; font-weight:700; }
   .tag-dia { color:var(--pitaya); font-size:12px; font-weight:600; }
   .instalar { background:var(--pitaya-suave); border-radius:14px; padding:12px 14px; font-size:14px; color:var(--texto); margin:0 0 12px; display:none; }
   .dos label { color:var(--suave); font-size:14px; display:block; margin-top:12px; }
@@ -205,15 +206,33 @@
     <button class="btn" onclick="seguirMixto()">Continuar</button>
   </div>
 
+  <!-- 15 dic: fiado. Pagó algo en efectivo o quedó a deber todo. -->
+  <div id="p-fiado" class="pantalla">
+    <button class="atras" onclick="ir('p-pago')">‹ Atrás</button>
+    <h1>🤝 Fiado</h1>
+    <div class="suave" id="fiado-total"></div>
+    <div class="rejilla uno">
+      <button class="op" id="fiado-algo" onclick="fiadoAlgo(true)">💵 Me pagó algo</button>
+      <button class="op" id="fiado-todo" onclick="fiadoAlgo(false)">🤝 Me lo quedó a deber todo</button>
+    </div>
+    <div id="fiado-montos" style="display:none">
+      <div class="dos">
+        <div><label>💵 Me pagó en efectivo</label><input id="fefe-input" type="number" inputmode="numeric" placeholder="$" oninput="completarFiado('fefe')"></div>
+        <div><label>🤝 Me quedó a deber</label><input id="fdebe-input" type="number" inputmode="numeric" placeholder="$" oninput="completarFiado('fdebe')"></div>
+      </div>
+    </div>
+    <button class="btn" onclick="seguirFiado()">Continuar</button>
+  </div>
+
   <div id="p-origen" class="pantalla">
     <button class="atras" id="origen-atras">‹ Atrás</button>
     <h1>¿De dónde vino?</h1>
     <div id="origenes" class="rejilla"></div>
     <div id="caja-cliente" style="display:none">
-      <div class="suave" style="margin-top:18px">¿Qué cliente fue?</div>
+      <div class="suave" style="margin-top:18px" id="cliente-titulo">¿Qué cliente fue?</div>
       <input id="cliente-input" type="text" placeholder="Escribe: cli 54…" autocomplete="off" style="font-size:18px" oninput="sugerirCli(this.value)" onfocus="sugerirCli(this.value)">
       <div id="cli-sug"></div>
-      <button class="btn gris" onclick="$('cliente-input').value='Cliente nuevo';$('cli-sug').innerHTML=''">Es cliente nuevo</button>
+      <button class="btn gris" id="cli-nuevo" onclick="$('cliente-input').value='Cliente nuevo';$('cli-sug').innerHTML=''">Es cliente nuevo</button>
     </div>
     <button class="btn" onclick="seguirOrigen()">Continuar</button>
   </div>
@@ -407,7 +426,7 @@
   function esDeLaApp(e) { return !!(e && e.deLaApp); }
   // Lo mismo de siempre (fallas, pagos, de dónde vino, 2 minutos para deshacer).
   var FIJO = { fallas:['No prende', 'No jala', 'Sabe a quemado', 'Fuga de líquido', 'Se descargó rápido', 'Otra'],
-               pagos:['Efectivo', 'Transferencia', 'Efectivo y transferencia'], mixto:'Efectivo y transferencia',
+               pagos:['Efectivo', 'Transferencia', 'Efectivo y transferencia', 'Fiado'], mixto:'Efectivo y transferencia', fiado:'Fiado',
                origenes:['WhatsApp', 'Marketplace', 'Instagram', 'Grupo'], segDeshacer:120 };
   function armarCat(c) {
     var o = { nombres:c.nombres || [],
@@ -416,10 +435,18 @@
     for (var k in FIJO) o[k] = FIJO[k];
     return o;
   }
+  // Cómo se ve cada pago en los botones (lo que se guarda es el nombre corto)
+  function nombrePago(p) { return p === 'Fiado' ? '🤝 Fiado · se paga después' : p; }
+  // Texto del fiado en la lista de ventas: "🤝 Fiado · Cli 550 debe $490"
+  function txtFiado(v) {
+    var debe = Number(v.precio) - (Number(v.efectivo) || 0);
+    return '🤝 Fiado' + (v.cliente ? ' · ' + esc(v.cliente) : '') + ' · debe ' + dinero(debe) + (Number(v.efectivo) > 0 ? ' (pagó ' + dinero(v.efectivo) + ')' : '');
+  }
   function etiquetaDia(iso) { var p = String(iso).split('-'); var d = new Date(+p[0], +p[1] - 1, +p[2]); return DIAS[d.getDay()] + ' ' + d.getDate(); }
   function armarHoy(h) {
     var ventas = (h.ventas || []).map(function (v) {
       return { modelo:v.modelo, sabor:v.sabor, precio:Number(v.precio), comision:v.comision === null ? null : Number(v.comision), pago:v.pago,
+               efectivo:v.efectivo === null || v.efectivo === undefined ? '' : Number(v.efectivo), cliente:v.cliente || '',
                fila:v.id, garantia:v.garantia || null, _hora:v.hora, _reg:v.registro };
     });
     var des = null, ult = ventas.filter(function (v) { return v._reg; }).pop();
@@ -476,6 +503,7 @@
   // ---- Arranque: sin esperar a Google si ya entró antes ----
   function arrancar() {
     CAT = leer('vps-cat', null);
+    if (CAT) for (var k in FIJO) CAT[k] = FIJO[k];   // 15 dic: lo fijo (pagos con Fiado) siempre de la versión nueva
     var standalone = window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
     if (!standalone && /iPhone|iPad|iPod/.test(navigator.userAgent)) $('instalar').style.display = 'block';
     if (!CAT) {
@@ -583,6 +611,7 @@
       else der = v.comision === null ? '<div class="pend">pendiente</div>' : '<div class="com">' + dinero(v.comision) + '</div>';
       var toca = !x.local && v.fila ? ' style="cursor:pointer" onclick="abrirVentaRep(' + v.fila + ')"' : '';
       return '<div class="venta fila"' + toca + '><div><b>' + esc(v.modelo) + '</b>' + (x.otroDia ? ' <span class="tag-dia">' + esc(v.dia) + '</span>' : '') + '<div class="suave">' + esc(v.sabor) + ' · ' + dinero(v.precio) + '</div>' +
+        (v.pago === CAT.fiado ? '<div class="fiado-tag">' + txtFiado(v) + '</div>' : '') +
         (v.garantia ? '<div class="guardando">🛠 Garantía · ' + esc(v.garantia.falla) + '</div>' : '') + '</div>' + der + '</div>';
     }).join('') : '<div class="suave">Todavía no tienes ventas hoy.</div>';
     pintarDeshacer(); pintarRed();
@@ -682,7 +711,7 @@
   }
   function pedirPago() {
     $('pagos').innerHTML = CAT.pagos.map(function (p, i) {
-      return '<button class="op" onclick="escogerPago(' + i + ')">' + esc(p) + '</button>';
+      return '<button class="op" onclick="escogerPago(' + i + ')">' + esc(nombrePago(p)) + '</button>';
     }).join('');
     ir('p-pago');
   }
@@ -692,7 +721,35 @@
       $('mixto-total').textContent = 'Total de la venta: ' + dinero(v.precio);
       $('efe-input').value = ''; $('tra-input').value = '';
       ir('p-mixto'); $('efe-input').focus();
+    } else if (v.pago === CAT.fiado) {
+      v.fiadoAlgo = null;
+      $('fiado-total').textContent = 'Total de la venta: ' + dinero(v.precio);
+      $('fiado-algo').classList.remove('sel'); $('fiado-todo').classList.remove('sel');
+      $('fiado-montos').style.display = 'none'; $('fefe-input').value = ''; $('fdebe-input').value = '';
+      ir('p-fiado');
     } else pedirOrigen('p-pago');
+  }
+  // Fiado: "me pagó algo" pide cuánto en efectivo y cuánto quedó a deber (se completan solos, como en "las dos")
+  function fiadoAlgo(algo) {
+    S.venta.fiadoAlgo = algo;
+    $('fiado-algo').classList.toggle('sel', algo); $('fiado-todo').classList.toggle('sel', !algo);
+    $('fiado-montos').style.display = algo ? 'block' : 'none';
+    if (algo) $('fefe-input').focus();
+  }
+  function completarFiado(cual) {
+    var t = S.venta.precio, a = $(cual + '-input'), b = $(cual === 'fefe' ? 'fdebe-input' : 'fefe-input');
+    var n = Math.round(Number(a.value));
+    b.value = a.value === '' ? '' : (n >= 0 && n <= t ? t - n : '');
+  }
+  function seguirFiado() {
+    var v = S.venta;
+    if (v.fiadoAlgo === null || v.fiadoAlgo === undefined) { aviso('Escoge si te pagó algo o te quedó a deber todo', false); return; }
+    if (!v.fiadoAlgo) { v.efectivo = 0; v.transferencia = 0; pedirOrigen('p-fiado'); return; }
+    var e = Math.round(Number($('fefe-input').value)), d = Math.round(Number($('fdebe-input').value));
+    if ($('fefe-input').value === '' || $('fdebe-input').value === '' || !(e > 0) || !(d > 0) || e + d !== v.precio) {
+      aviso('Lo que pagó + lo que debe tiene que dar ' + dinero(v.precio), false); return;
+    }
+    v.efectivo = e; v.transferencia = 0; pedirOrigen('p-fiado');
   }
   function completar(cual) {
     var t = S.venta.precio, a = $(cual + '-input'), b = $(cual === 'efe' ? 'tra-input' : 'efe-input');
@@ -709,7 +766,11 @@
   function pedirOrigen(atras) {
     if (!CAT.origenes.length) { $('confirmar-atras').onclick = function () { ir(atras); }; pintarResumen(); ir('p-confirmar'); return; }
     $('origen-atras').onclick = function () { ir(atras); };
-    $('cliente-input').value = ''; $('cli-sug').innerHTML = ''; $('caja-cliente').style.display = 'none'; S.venta.origen = '';
+    $('cliente-input').value = ''; $('cli-sug').innerHTML = ''; S.venta.origen = '';
+    var fi = S.venta.pago === CAT.fiado;   // fiado: siempre se pide quién quedó a deber
+    $('caja-cliente').style.display = fi ? 'block' : 'none';
+    $('cliente-titulo').textContent = fi ? '🤝 ¿Quién quedó a deber?' : '¿Qué cliente fue?';
+    $('cli-nuevo').style.display = fi ? 'none' : '';
     $('origenes').innerHTML = CAT.origenes.map(function (o, k) {
       return '<button class="op" onclick="escogerOrigen(' + k + ')">' + esc(o) + '</button>';
     }).join('');
@@ -736,14 +797,16 @@
   function escogerOrigen(k) {
     S.venta.origen = CAT.origenes[k];
     document.querySelectorAll('#origenes .op').forEach(function (b, i) { b.classList.toggle('sel', i === k); });
-    var wa = S.venta.origen === 'WhatsApp';
+    var wa = S.venta.origen === 'WhatsApp' || S.venta.pago === CAT.fiado;
     $('caja-cliente').style.display = wa ? 'block' : 'none';
     if (wa) $('cliente-input').focus();
   }
   function seguirOrigen() {
     var v = S.venta;
     if (!v.origen) { aviso('Escoge de dónde vino', false); return; }
-    v.cliente = v.origen === 'WhatsApp' ? $('cliente-input').value.trim() : '';
+    var fi = v.pago === CAT.fiado;
+    v.cliente = v.origen === 'WhatsApp' || fi ? $('cliente-input').value.trim() : '';
+    if (fi && (!v.cliente || normal(v.cliente) === 'cliente nuevo')) { aviso('Escribe quién quedó a deber', false); return; }
     if (v.origen === 'WhatsApp' && !v.cliente) { aviso('Escribe qué cliente fue', false); return; }
     pintarResumen(); ir('p-confirmar');
   }
@@ -752,10 +815,11 @@
     $('resumen').innerHTML =
       '<div>Modelo: <b>' + esc(v.modelo) + '</b></div><div>Sabor: <b>' + esc(v.sabor) + '</b></div>' +
       '<div>Precio: <b>' + dinero(v.precio) + '</b>' + (v.descuento ? ' (con descuento)' : '') + '</div>' +
-      '<div>Pago: <b>' + esc(v.pago) + '</b></div>' +
+      '<div>Pago: <b>' + esc(nombrePago(v.pago)) + '</b></div>' +
+      (v.pago === CAT.fiado ? '<div>💵 Pagó <b>' + dinero(v.efectivo) + '</b> en efectivo · 🤝 debe <b>' + dinero(v.precio - v.efectivo) + '</b></div>' : '') +
       (v.pago === CAT.mixto ? '<div>💵 <b>' + dinero(v.efectivo) + '</b> efectivo · 🏦 <b>' + dinero(v.transferencia) + '</b> transferencia</div>' : '') +
       (v.origen ? '<div>Vino de: <b>' + esc(v.origen) + '</b></div>' : '') +
-      (v.cliente ? '<div>Cliente: <b>' + esc(v.cliente) + '</b></div>' : '');
+      (v.cliente ? '<div>' + (v.pago === CAT.fiado ? 'Quedó a deber' : 'Cliente') + ': <b>' + esc(v.cliente) + '</b></div>' : '');
   }
 
   // Registrar: regresa luego luego al inicio y se guarda por detrás.
@@ -816,7 +880,8 @@
   function abrirVentaRep(fila) {
     var v = (S.hoy.ventas || []).filter(function (x) { return x.fila === fila; })[0];
     if (!v) return;
-    $('venta-info').innerHTML = '<div>Modelo: <b>' + esc(v.modelo) + '</b></div><div>Sabor: <b>' + esc(v.sabor) + '</b></div><div>Precio: <b>' + dinero(v.precio) + '</b></div><div>Pago: <b>' + esc(v.pago) + '</b></div>';
+    $('venta-info').innerHTML = '<div>Modelo: <b>' + esc(v.modelo) + '</b></div><div>Sabor: <b>' + esc(v.sabor) + '</b></div><div>Precio: <b>' + dinero(v.precio) + '</b></div><div>Pago: <b>' + esc(v.pago) + '</b></div>' +
+      (v.pago === CAT.fiado ? '<div class="fiado-tag" style="font-size:15px">' + txtFiado(v) + '</div>' : '');
     $('venta-gar').innerHTML = v.garantia
       ? '<div class="caja"><b>🛠 Ya tiene garantía</b><div class="suave">' + esc(v.garantia.falla) + ' · se cambió por ' + esc(v.garantia.mEnt) + ' ' + esc(v.garantia.sEnt) + '</div></div>'
       : '<button class="btn gris" onclick="garantiaDeVenta(' + fila + ')">🛠 GARANTÍA</button><div class="suave" style="margin-top:8px">Úsalo si el cliente te dijo que le salió mala y se la cambiaste.</div>';
