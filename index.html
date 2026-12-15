@@ -10,7 +10,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="VPS Ventas">
 <link rel="manifest" href="manifest.json">
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+<!-- 14 dic: las letras ya no frenan la app si hay poca señal (si no bajan, usa las del cel) -->
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Sora:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="apple-touch-icon" href="icono-180.png">
 <link rel="icon" href="icono-192.png">
 <style>
@@ -269,7 +270,7 @@
 
   <div class="aviso" id="aviso"></div>
 
-<script src="menu/menu.js?v=3"></script>
+<script src="menu/menu.js?v=3" defer></script>
 <script>
   // Las ventas van directo a la base nueva (Supabase), con el PIN de cada repartidor.
   var SB_URL = 'https://phwdjcwpmzjbbvtguplr.supabase.co/rest/v1/rpc/';
@@ -912,6 +913,7 @@
     });
   }
   function pintarMenu(est) {
+    if (!window.MenuVPS) { $('menu-fotos').innerHTML = '<div class="cargando">Sin señal para el menú. Vuelve a abrirlo cuando tengas datos.</div>'; return; }
     var clave = S.nombre + '|' + JSON.stringify(est);
     var poner = function () { MenuVPS.galeria($('menu-fotos'), MENU.lista, { abajo:'calc(84px + env(safe-area-inset-bottom, 0px))', aviso:aviso }); };
     if (MENU.clave === clave) { if (!$('menu-fotos').querySelector('.mv-rejilla, .mv-vacio')) poner(); return; }

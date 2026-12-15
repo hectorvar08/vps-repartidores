@@ -1,7 +1,7 @@
 // Guarda la app en el cel para que abra aunque no haya señal.
 // Al cambiar algo de la app, sube el número de VERSION para que los celulares bajen lo nuevo.
-var VERSION = 'vps-ventas-16';
-var ARCHIVOS = ['./', 'index.html', 'manifest.json', 'icono-180.png', 'icono-192.png', 'icono-512.png'];
+var VERSION = 'vps-ventas-17';
+var ARCHIVOS = ['./', 'index.html', 'manifest.json', 'icono-180.png', 'icono-192.png', 'icono-512.png', 'menu/menu.js?v=3'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(ARCHIVOS); }).then(function () { return self.skipWaiting(); }));
@@ -29,12 +29,17 @@ self.addEventListener('fetch', function (e) {
     );
     return;
   }
-  // Menús (8 dic): primero lo nuevo si hay señal; sin señal, lo último que se vio.
+  // Menús (8 dic): primero lo nuevo si hay señal; sin señal o con señal mala (3 s), lo último que se vio.
+  // 14 dic: antes esperaba sin límite y con poca señal la app se quedaba en blanco.
   if (url.pathname.indexOf('/menu/') !== -1) {
-    e.respondWith(fetch(e.request).then(function (res) {
+    var red = fetch(e.request).then(function (res) {
       if (res.ok) { var c = res.clone(); caches.open(VERSION).then(function (k) { k.put(e.request, c); }); }
       return res;
-    }).catch(function () { return caches.match(e.request, { ignoreSearch: true }); }));
+    });
+    e.respondWith(
+      Promise.race([red, new Promise(function (_, no) { setTimeout(no, 3000); })])
+        .catch(function () { return caches.match(e.request, { ignoreSearch: true }).then(function (r) { return r || red; }); })
+    );
     return;
   }
   // Fotos de modelos: se guardan la primera vez que se ven, para que salgan aunque no haya señal.
