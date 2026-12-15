@@ -595,7 +595,7 @@
   .login form { width:100%; max-width:360px; display:flex; flex-direction:column; gap:10px; margin-top:8px; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="api.js?v=10"></script>
+<script src="api.js?v=11"></script>
 <script src="../menu/menu.js?v=3"></script>
 <script>MenuVPS.base = '../menu/';</script>
 
@@ -1693,10 +1693,53 @@ function guardarGarantia() {
   servidor('garantiaNueva', [{ dia:etiqueta(v.d), quien:GA.quien, modelo:v.modelo, sabor:v.sabor, falla:falla, mEnt:GA.mEnt, sEnt:GA.sEnt, fila:v.fila, firma:v.firma }],
     function () { cerrarHoja(); toast('Garantía guardada'); }, function () { b.disabled = false; b.textContent = 'Guardar garantía'; });
 }
+// Garantía sin buscar la venta (15 dic): desde Stock > Garantías pendientes.
+function abrirGarantiaSuelta() {
+  GA = { suelta:true, quien:null, mMalo:null, sMalo:null, falla:null, otra:'', mEnt:null, sEnt:null };
+  abrirHoja(null); pintarGarantiaSuelta();
+}
+function pintarGarantiaSuelta() {
+  var malos = modelosVenta(), sMalos = GA.mMalo ? sabores(GA.mMalo) : [], ents = modelosDisp(GA.mEnt), sEnts = GA.mEnt ? disponibles(GA.mEnt) : [];
+  var h = '<div class="agarre"></div><h3>Anotar garantía</h3><div class="tenue">Sin buscar la venta</div>';
+  h += '<div class="campo"><span class="lbl">¿Quién la cambió?</span>' + chipsHtml(D.config.quien, GA.quien, 'gsQuien') + '</div>';
+  h += '<div class="campo"><span class="lbl">¿Qué vape salió malo?</span>' + chipsHtml(malos, GA.mMalo, 'gsMalo') + '</div>';
+  if (GA.mMalo) h += '<div class="campo"><span class="lbl">Sabor</span>' + chipsHtml(sMalos, GA.sMalo, 'gsMaloSabor') + '</div>';
+  h += '<div class="campo"><span class="lbl">¿Qué falla tuvo?</span>' + chipsHtml(FALLAS, GA.falla, 'gsFalla') + '</div>';
+  if (GA.falla === 'Otra') h += '<div class="campo"><input class="entrada" id="ga-otra" autocomplete="off" placeholder="Escribe la falla" value="' + esc(GA.otra) + '"></div>';
+  h += '<div class="campo"><span class="lbl">¿Por cuál se lo cambiaste?</span>' + chipsHtml(ents, GA.mEnt, 'gsEnt') + '</div>';
+  if (GA.mEnt) h += '<div class="campo"><span class="lbl">Sabor</span>' + (sEnts.length ? chipsHtml(sEnts, GA.sEnt, 'gsEntSabor') : '<div class="tenue">No hay sabores con piezas en Stock.</div>') + '</div>';
+  h += '<p class="suave" style="margin-top:10px;font-size:14px">La pieza que entregó sale de su maleta (o de casa si no la trae), sin contar como venta. La mala queda pendiente para cuando te la reponga el proveedor.</p>';
+  h += '<div class="error-campo" id="ga-error"></div>';
+  h += '<div style="margin-top:14px"><button class="btn" id="ga-b" onclick="guardarGarantiaSuelta()">Guardar garantía</button><button class="btn sec" onclick="cerrarHoja()">Cancelar</button></div>';
+  $('hoja').innerHTML = h;
+}
+function gsQuien(i) { gaLeer(); GA.quien = D.config.quien[i]; pintarGarantiaSuelta(); }
+function gsMalo(i) {
+  gaLeer(); var m = modelosVenta()[i]; if (m === GA.mMalo) return;
+  // Por default se cambia por el mismo modelo (si hay en stock).
+  if (!GA.mEnt || GA.mEnt === GA.mMalo) { GA.mEnt = modelosDisp(null).indexOf(m) >= 0 ? m : null; GA.sEnt = null; }
+  GA.mMalo = m; GA.sMalo = null;
+  pintarGarantiaSuelta();
+}
+function gsMaloSabor(i) { gaLeer(); GA.sMalo = sabores(GA.mMalo)[i]; if (GA.mEnt === GA.mMalo && disponibles(GA.mEnt).indexOf(GA.sMalo) >= 0) GA.sEnt = GA.sMalo; pintarGarantiaSuelta(); }
+function gsFalla(i) { gaLeer(); GA.falla = FALLAS[i]; pintarGarantiaSuelta(); }
+function gsEnt(i) { gaLeer(); var m = modelosDisp(GA.mEnt)[i]; if (m !== GA.mEnt) { GA.mEnt = m; GA.sEnt = null; } pintarGarantiaSuelta(); }
+function gsEntSabor(i) { gaLeer(); GA.sEnt = disponibles(GA.mEnt)[i]; pintarGarantiaSuelta(); }
+function guardarGarantiaSuelta() {
+  gaLeer();
+  var falla = GA.falla === 'Otra' ? GA.otra.replace(/\s+/g, ' ').trim() : GA.falla;
+  var err = !GA.quien ? 'Escoge quién la cambió' : !GA.mMalo || !GA.sMalo ? 'Escoge qué vape salió malo' : !falla ? (GA.falla === 'Otra' ? 'Escribe la falla' : 'Escoge la falla') : !GA.mEnt || !GA.sEnt ? 'Escoge por cuál se lo cambiaste' : '';
+  if (err) { $('ga-error').textContent = err; return; }
+  var b = $('ga-b'); b.disabled = true; b.textContent = 'Guardando…';
+  servidor('garantiaNueva', [{ quien:GA.quien, modelo:GA.mMalo, sabor:GA.sMalo, falla:falla, mEnt:GA.mEnt, sEnt:GA.sEnt, fila:null, deMaleta:true }],
+    function () { cerrarHoja(); toast('Garantía guardada'); }, function () { b.disabled = false; b.textContent = 'Guardar garantía'; });
+}
 // Tarjetas al final de Stock
 function garantiasStock() {
   var pend = garantias().filter(function (g) { return g.estado === 'Pendiente'; }), h = '';
   h += '<div style="margin-top:26px;display:flex;align-items:baseline;justify-content:space-between"><b style="font-size:17px">Garantías pendientes</b><span class="tenue">' + (pend.length ? pend.length + (pend.length === 1 ? ' pieza' : ' piezas') : '') + '</span></div>';
+  h += '<button class="btn sec" style="margin-top:12px;color:var(--ambar)" onclick="abrirGarantiaSuelta()">+ Anotar garantía</button>';
+  h += '<div class="tenue" style="font-size:13px;margin-top:6px">Sin buscar la venta. Para cuando no te acuerdas qué día fue.</div>';
   if (!pend.length) h += '<div class="caja tenue" style="margin-top:10px;text-align:center">No tienes garantías pendientes.</div>';
   pend.forEach(function (g) {
     var d = haceDias(g.fecha);
