@@ -357,12 +357,14 @@ var API = (function () {
                hace: hace <= 0 ? 'Hoy' : hace === 1 ? '1 día' : hace + ' días', dias: Math.max(hace, 0), sabor: moda(o.sab),
                estado: hace > 21 ? '🔴 Se te está yendo' : hace >= 14 ? '🟡 Escríbele' : '🟢 Al día', llego: moda(o.ori) || '–', _pri: hace > 21 ? 2 : hace >= 14 ? 1 : 3 };
     }).sort(function (a, b) { return a._pri - b._pri || b.ganancia - a.ganancia; });
+    // 15 dic: tus conocidos y los de mayoreo sin compras no cuentan como clientes (están en el cofre 🔒).
     R.clientes.forEach(function (c) {
-      if (porCli[txt(c.apodo).toLowerCase()]) return;
+      if (porCli[txt(c.apodo).toLowerCase()] || c.grupo === 'Conocidos' || c.grupo === 'Mayoreo' || c.grupo === 'Revisar') return;
       lista.push({ cliente: c.apodo, pedidos: 0, piezas: 0, ganancia: 0, ultimo: '–', hace: '', dias: null, sabor: '', estado: '⚪ Sin compras', llego: '–' });
     });
-    var telDe = {}; R.clientes.forEach(function (c) { telDe[txt(c.apodo).toLowerCase()] = c.telefono || ''; });
-    lista.forEach(function (c) { c.telefono = telDe[txt(c.cliente).toLowerCase()] || ''; delete c._pri; });
+    // Los números ya no viajan aquí: se guardan revueltos y solo se ven en el cofre con tu código.
+    var grupoDe = {}; R.clientes.forEach(function (c) { grupoDe[txt(c.apodo).toLowerCase()] = c.grupo || ''; });
+    lista.forEach(function (c) { c.grupo = grupoDe[txt(c.cliente).toLowerCase()] || ''; delete c._pri; });
     var ori = ((A.listas || {}).origenes || ['WhatsApp', 'Marketplace', 'Instagram', 'Grupo']);
     var totO = ventasMes.filter(function (v) { return v.origen; }).length;
     var origen = ori.map(function (o) {
@@ -749,7 +751,7 @@ var API = (function () {
       var c = CACHE.clientes.filter(function (x) { return mismo(x.apodo, viejo); })[0];
       if (c) {
         var ya = CACHE.clientes.filter(function (x) { return mismo(x.apodo, nuevo) && !mismo(x.apodo, viejo); })[0];
-        if (ya) { if (!ya.telefono && c.telefono) await upd('clientes', { telefono: c.telefono }, 'apodo', ya.apodo); await del('clientes', 'apodo', c.apodo); }
+        if (ya) { if (!ya.tel_cif && !ya.telefono && (c.tel_cif || c.telefono)) await upd('clientes', { tel_cif: c.tel_cif || null, telefono: c.telefono || null }, 'apodo', ya.apodo); await del('clientes', 'apodo', c.apodo); }
         else await upd('clientes', { apodo: nuevo }, 'apodo', c.apodo);
       }
       return cargar();
