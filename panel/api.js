@@ -648,8 +648,12 @@ var API = (function () {
       if (!t(g.mEnt) || !t(g.sEnt)) throw new Error('Falta por cuál se lo cambiaste.');
       var hoy = hoyIso();
       await ins('garantias', { dia: hoy, quien: t(g.quien) || null, modelo: t(g.modelo), sabor: t(g.sabor), falla: t(g.falla), m_ent: t(g.mEnt), s_ent: t(g.sEnt), venta_id: Number(g.fila) || null });
-      await ins('movimientos', { dia: hoy, tipo: 'Salida', modelo: t(g.mEnt), sabor: t(g.sEnt), piezas: 1,
-                                 notas: 'Garantía: cambio de ' + t(g.modelo) + ' ' + t(g.sabor) + ' (' + t(g.falla) + ')' + (t(g.quien) ? ' · ' + t(g.quien) : '') });
+      var nota = 'Garantía: cambio de ' + t(g.modelo) + ' ' + t(g.sabor) + ' (' + t(g.falla) + ')' + (t(g.quien) ? ' · ' + t(g.quien) : '');
+      // Garantía sin venta (15 dic): si quien la cambió trae ese sabor en su maleta, sale de su maleta; si no, de casa.
+      var mal = g.deMaleta && t(g.quien) ? maletasDe(CACHE).filter(function (m) { return mismo(m.nombre, g.quien); })[0] : null;
+      var trae = mal ? mal.trae.filter(function (y) { return mismo(y.modelo, g.mEnt) && mismo(y.sabor, g.sEnt) && y.piezas > 0; })[0] : null;
+      if (trae) await ins('maleta_movs', { dia: hoy, repartidor: mal.nombre, tipo: 'Garantia', modelo: t(g.mEnt), sabor: t(g.sEnt), piezas: -1, notas: nota });
+      else await ins('movimientos', { dia: hoy, tipo: 'Salida', modelo: t(g.mEnt), sabor: t(g.sEnt), piezas: 1, notas: nota });
       return cargar();
     },
     garantiaRepuesta: async function (fila, modelo, sabor, mRep, sRep) {
