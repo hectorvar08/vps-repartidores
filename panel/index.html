@@ -595,7 +595,8 @@
   .login form { width:100%; max-width:360px; display:flex; flex-direction:column; gap:10px; margin-top:8px; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="api.js?v=12"></script>
+<script src="api.js?v=13"></script>
+<script src="cofre.js?v=1"></script>
 <script src="../menu/menu.js?v=3"></script>
 <script>MenuVPS.base = '../menu/';</script>
 
@@ -2337,7 +2338,7 @@ function guardarEntrada() {
 
 // ===================== MÁS =====================
 function pintarMas() {
-  if (V.sub) { ({ metas:pintarMetas, perdidas:pintarPerdidas, repartidores:pintarRepartidores, mayoreo:pintarMayoreo, clientes:pintarClientes, progreso:pintarProgreso })[V.sub](); return; }
+  if (V.sub) { ({ metas:pintarMetas, perdidas:pintarPerdidas, repartidores:pintarRepartidores, mayoreo:pintarMayoreo, clientes:pintarClientes, progreso:pintarProgreso, cofre:pintarCofre })[V.sub](); return; }
   var pg = calcProgreso();
   var items = [
     ['progreso','Progreso mes con mes', pg ? (pg.base ? 'Periodo base · tu primer % sale el ' + fechaCorta(pg.fin, 1) : 'Llevas ' + signoPct(pg.total) + ' este periodo') : 'Comparar periodo contra periodo','var(--agua)'],
@@ -2561,6 +2562,7 @@ function pintarClientes() {
   var toca = C.lista.filter(function (c) { return /🟡|escr[ií]bele/i.test(c.estado); }).length;
   var tot = C.lista.reduce(function (s, c) { return s + c.ganancia; }, 0);
   var h = volverMas() + cabeza('Clientes', C.lista.length + ' clientes · te han dejado ' + dinero(tot));
+  h += '<button class="aviso-item" style="margin-bottom:12px" onclick="irTab(\'mas\',\'cofre\')"><span style="font-size:20px">' + (COFRE.abierto() ? '🔓' : '🔒') + '</span><span class="txt"><b>Números y carpetas</b><br><span class="tenue">Solo tú, con tu código</span></span>' + svg('flecha') + '</button>';
   h += '<div class="busca">' + svg('busca') + '<input class="entrada" placeholder="Buscar cliente o colonia" value="' + esc(V.buscaCli) + '" oninput="V.buscaCli=this.value;pintarListaCli()"></div>';
   h += '<div class="chips desliza" style="margin-top:12px;margin-left:-16px;margin-right:-16px;padding:0 16px 4px">' + ORDEN_CLI.map(function (o) {
     return '<button class="chip' + (V.ordenCli === o[0] ? ' sel' : '') + '" onclick="V.ordenCli=\'' + o[0] + '\';pintarClientes()">' + o[1] + '</button>';
@@ -2626,6 +2628,103 @@ function guardarApodo() {
   servidor('clienteRenombrar', [c.cliente, nuevo], function () { cerrarHoja(); toast('Apodo cambiado'); },
     function () { b.disabled = false; b.textContent = 'Guardar apodo'; });
 }
+
+
+// ===================== COFRE: números y carpetas (15 dic) =====================
+// Los números están revueltos en la base; aquí se ven solo después de poner tu código.
+var GRUPOS = [['Cliente','Cliente / Clienta'], ['Mayoreo','Mayoreo'], ['Angel','Angel (primo)'], ['Face','Face'], ['Market','Market y otros'], ['Conocidos','Conocidos'], ['Revisar','Por revisar'], ['Cli','Cli']];
+V.cofreG = null; V.cofreBusca = ''; V.cofreHay = null;
+function nomGrupo(g) { var x = GRUPOS.filter(function (y) { return y[0] === g; })[0]; return x ? x[1] : g; }
+function telBonito(t) {
+  var d = String(t || '').replace(/\D/g, '');
+  if (d.length === 12 && d.indexOf('52') === 0) return d.slice(2, 5) + ' ' + d.slice(5, 8) + ' ' + d.slice(8);
+  if (d.length === 11 && d[0] === '1') return '+1 ' + d.slice(1, 4) + ' ' + d.slice(4, 7) + ' ' + d.slice(7);
+  return t || '';
+}
+function pintarCofre() {
+  var h = '<button class="volver" onclick="irTab(\'mas\',\'clientes\')">' + svg('atras') + 'Clientes</button>';
+  if (!COFRE.abierto()) {
+    h += cabeza('Números y carpetas', 'Guardados con candado');
+    h += '<div class="caja" style="text-align:center;padding:28px 18px"><div style="font-size:44px">🔒</div>';
+    if (V.cofreHay === null) {
+      h += '<p class="suave">Revisando…</p></div>';
+      COFRE.hayCandado().then(function (x) { V.cofreHay = x; if (V.sub === 'cofre') pintarCofre(); }).catch(function (e) { toast(msg(e), false); });
+    } else if (V.cofreHay) {
+      h += '<p class="suave" style="margin:10px 0 18px">Los números de tus clientes están guardados revueltos. Pon tu código para verlos.</p><button class="btn" onclick="hojaCodigo(false)">Abrir con mi código</button></div>';
+    } else {
+      h += '<p class="suave" style="margin:10px 0 18px">Inventa un código de <b>6 números o más</b>, como el de tu iPhone. Con él se revuelven todos los números: nadie más los puede ver, ni entrando a tu app.<br><br><b>Si lo olvidas no se puede recuperar.</b> Anótalo en un lugar seguro.</p><button class="btn" onclick="hojaCodigo(true)">Crear mi código</button></div>';
+    }
+    $('v-mas').innerHTML = h; return;
+  }
+  var L = COFRE.lista(), cuenta = {};
+  L.forEach(function (c) { cuenta[c.grupo] = (cuenta[c.grupo] || 0) + 1; });
+  var gs = GRUPOS.filter(function (g) { return cuenta[g[0]]; });
+  Object.keys(cuenta).forEach(function (g) { if (!GRUPOS.some(function (x) { return x[0] === g; })) gs.push([g, g]); });
+  if (!V.cofreG || !cuenta[V.cofreG]) V.cofreG = gs.length ? gs[0][0] : 'Cli';
+  h += cabeza('Números y carpetas', L.length + ' contactos · <a href="javascript:cerrarCofre()" style="color:inherit">🔓 cerrar candado</a>');
+  h += '<div class="chips desliza">' + gs.map(function (g) {
+    return '<button class="chip' + (V.cofreG === g[0] ? ' sel' : '') + '" onclick="V.cofreG=\'' + g[0] + '\';pintarCofre()">' + esc(g[1]) + ' <span style="opacity:.7">' + cuenta[g[0]] + '</span></button>';
+  }).join('') + '</div>';
+  h += '<div class="busca" style="margin-top:12px">' + svg('busca') + '<input class="entrada" placeholder="Buscar en todas las carpetas" value="' + esc(V.cofreBusca) + '" oninput="V.cofreBusca=this.value;pintarListaCofre()"></div>';
+  h += '<button class="btn sec" style="margin-top:10px" onclick="hojaContacto(-1)">+ Agregar cliente</button>';
+  h += '<div id="lista-cofre" style="margin-top:12px"></div>';
+  $('v-mas').innerHTML = h;
+  pintarListaCofre();
+}
+function pintarListaCofre() {
+  var f = normal(V.cofreBusca), L = COFRE.lista();
+  var l = L.filter(function (c) { return f ? normal(c.apodo + ' ' + c.tel).indexOf(f) >= 0 : c.grupo === V.cofreG; });
+  var numDe = function (a) { var m = String(a).match(/(\d+)/); return m ? Number(m[1]) : 1e9; };
+  l.sort(function (a, b) { return numDe(a.apodo) - numDe(b.apodo) || (normal(a.apodo) < normal(b.apodo) ? -1 : 1); });
+  window._cof = l;
+  $('lista-cofre').innerHTML = l.length ? l.slice(0, 400).map(function (c, i) {
+    var d = String(c.tel).replace(/\D/g, '');
+    return '<div class="caja" style="display:flex;align-items:center;gap:10px"><button type="button" style="flex:1;min-width:0;text-align:left" onclick="hojaContacto(' + i + ')"><b>' + esc(c.apodo) + '</b>' +
+      '<div class="tenue">' + (c.tel ? esc(telBonito(c.tel)) : 'Sin número') + (f ? ' · ' + esc(nomGrupo(c.grupo)) : '') + '</div></button>' +
+      (d.length >= 10 ? '<a class="chip" style="flex:none;display:inline-flex;align-items:center;color:#1a8f4c;text-decoration:none" href="https://wa.me/' + d + '" target="_blank" rel="noopener">WhatsApp</a>' : '') + '</div>';
+  }).join('') + (l.length > 400 ? '<div class="tenue" style="text-align:center;padding:10px">Hay ' + l.length + '. Busca para encontrar más.</div>' : '') :
+    '<div class="caja vacio">' + (f ? 'No encontré "' + esc(V.cofreBusca) + '".' : 'Carpeta vacía.') + '</div>';
+}
+function hojaCodigo(crear) {
+  abrirHoja('<h3>' + (crear ? 'Crea tu código' : 'Tu código') + '</h3>' +
+    '<div class="campo"><input class="entrada" id="cof-1" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="12" placeholder="••••••" style="font-size:26px;letter-spacing:8px;text-align:center"></div>' +
+    (crear ? '<div class="campo"><label for="cof-2">Repítelo</label><input class="entrada" id="cof-2" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="12" placeholder="••••••" style="font-size:26px;letter-spacing:8px;text-align:center"></div>' : '') +
+    '<div class="error-campo" id="cof-err"></div>' +
+    '<div style="margin-top:18px"><button class="btn" id="cof-b" onclick="usarCodigo(' + crear + ')">' + (crear ? 'Guardar y revolver números' : 'Abrir') + '</button><button class="btn sec" onclick="cerrarHoja()">Cancelar</button></div>');
+  setTimeout(function () { var e = $('cof-1'); if (e) e.focus(); }, 250);
+}
+function usarCodigo(crear) {
+  var a = $('cof-1').value.trim(), b = crear ? $('cof-2').value.trim() : a;
+  if (!/^\d{6,}$/.test(a)) { $('cof-err').textContent = 'Usa al menos 6 números.'; return; }
+  if (a !== b) { $('cof-err').textContent = 'No coinciden. Escríbelo igual las dos veces.'; return; }
+  var bt = $('cof-b'); bt.disabled = true; bt.textContent = crear ? 'Revolviendo números…' : 'Abriendo…';
+  (crear ? COFRE.crear(a) : COFRE.abrir(a)).then(function () {
+    V.cofreHay = true; cerrarHoja(); toast(crear ? 'Listo: números guardados con candado' : 'Abierto'); pintarCofre();
+  }).catch(function (e) { bt.disabled = false; bt.textContent = crear ? 'Guardar y revolver números' : 'Abrir'; $('cof-err').textContent = msg(e); });
+}
+function cerrarCofre() { COFRE.cerrar(); pintarCofre(); }
+function hojaContacto(i) {
+  var nuevo = i < 0, c = nuevo ? { apodo: '', tel: '', grupo: V.cofreG || 'Cli' } : window._cof[i];
+  window._cofSel = c; window._cofGrupo = c.grupo;
+  abrirHoja('<h3>' + (nuevo ? 'Agregar cliente' : esc(c.apodo)) + '</h3>' +
+    (nuevo ? '<div class="campo"><label for="cof-ap">Apodo</label><input class="entrada" id="cof-ap" autocomplete="off" autocapitalize="words" placeholder="Cli 936 Colonia"></div>' : '') +
+    '<div class="campo"><label for="cof-tel">Número</label><input class="entrada" id="cof-tel" type="tel" inputmode="tel" autocomplete="off" value="' + esc(telBonito(c.tel)) + '" placeholder="686 123 4567"></div>' +
+    '<div class="campo"><label>Carpeta</label><div class="chips" id="cof-gs">' + GRUPOS.map(function (g) {
+      return '<button type="button" class="chip' + (c.grupo === g[0] ? ' sel' : '') + '" onclick="window._cofGrupo=\'' + g[0] + '\';document.querySelectorAll(\'#cof-gs .chip\').forEach(function(x){x.classList.remove(\'sel\')});this.classList.add(\'sel\')">' + esc(g[1]) + '</button>';
+    }).join('') + '</div></div>' +
+    '<div class="error-campo" id="cof-err"></div>' +
+    '<div style="margin-top:18px"><button class="btn" id="cof-b" onclick="guardarContacto(' + nuevo + ')">Guardar</button><button class="btn sec" onclick="cerrarHoja()">Cancelar</button></div>');
+}
+function guardarContacto(nuevo) {
+  var c = window._cofSel, ap = nuevo ? $('cof-ap').value : c.apodo, tel = $('cof-tel').value;
+  var bt = $('cof-b'); bt.disabled = true; bt.textContent = 'Guardando…';
+  COFRE.guardar(ap, tel, window._cofGrupo, nuevo).then(function () { cerrarHoja(); toast('Guardado'); pintarCofre(); })
+    .catch(function (e) { bt.disabled = false; bt.textContent = 'Guardar'; $('cof-err').textContent = msg(e); });
+}
+document.addEventListener('visibilitychange', function () {
+  if (document.hidden) COFRE.oculto();
+  else if (COFRE.visible() && V.sub === 'cofre') pintarCofre();
+});
 
 
 // ===================== PROGRESO MES CON MES =====================
