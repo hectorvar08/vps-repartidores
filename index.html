@@ -436,7 +436,7 @@
     return o;
   }
   // Cómo se ve cada pago en los botones (lo que se guarda es el nombre corto)
-  function nombrePago(p) { return p === 'Fiado' ? '🤝 Fiado · se paga después' : p; }
+  function nombrePago(p) { return p === 'Fiado' ? 'Fiado · se paga después' : p; }
   // Texto del fiado en la lista de ventas: "🤝 Fiado · Cli 550 debe $490"
   function txtFiado(v) {
     var debe = Number(v.precio) - (Number(v.efectivo) || 0);
