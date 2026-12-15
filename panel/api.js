@@ -150,7 +150,7 @@ var API = (function () {
     var enMes = function (f) { return f.dia >= M.ini && f.dia <= M.fin; };
     var aj = {}; t.ajustes.forEach(function (a) { aj[a.clave] = a.valor; });
     return { M: M, modelos: t.modelos, sabores: t.sabores, stock: t.stock, ventas: t.ventas, mayoreo: t.mayoreo, mayItems: t.mayItems,
-             reps: t.reps.filter(enMes), perdidas: t.perdidas.filter(enMes), movs: t.movs, garantias: t.garantias, dias: t.dias, aj: aj,
+             reps: t.reps.filter(enMes), repsTodas: t.reps, perdidas: t.perdidas.filter(enMes), movs: t.movs, garantias: t.garantias, dias: t.dias, aj: aj,
              repartidores: t.repartidores, clientes: t.clientes, progreso: t.progreso, malMovs: t.malMovs, cobros: t.cobros || [], sinc: L.sinc };
   }
 
@@ -442,6 +442,9 @@ var API = (function () {
     return nombres.map(function (n) {
       var mm = movs.filter(function (m) { return mismo(m.repartidor, n); });
       var vm = R.ventas.filter(function (v) { return mismo(v.maleta, n); });
+      // 15 dic: "ventas tuyas" del repartidor que salieron de su maleta (1 renglón por pieza)
+      (R.repsTodas || []).forEach(function (r) { if (mismo(r.maleta, n)) for (var k = 0; k < (Number(r.piezas) || 1); k++) vm.push({ modelo: r.modelo, sabor: r.sabor, hora: r.hora }); });
+      vm.sort(function (a, b) { return String(a.hora) < String(b.hora) ? -1 : 1; });
       var trae = porSabor(mm.map(function (m) { return { modelo: m.modelo, sabor: m.sabor, n: m.piezas }; })
                    .concat(vm.map(function (v) { return { modelo: v.modelo, sabor: v.sabor, n: -1 }; }))).filter(function (x) { return x.piezas !== 0; });
       var surt = mm.filter(function (m) { return m.tipo === 'Surtir'; }), ult = surt.length ? surt[surt.length - 1].hora : null;
