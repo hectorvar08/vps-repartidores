@@ -17,6 +17,7 @@ var API = (function () {
   var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   var MES_C = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   var MIXTO = 'Efectivo y transferencia';
+  var FIADO = 'Fiado';   // 15 dic
   var CACHE = null;   // última lectura cruda (para calcular cosas en las funciones que escriben)
   // 14 dic: sin señal. RELOJ = hora en que se anotó (al subir algo que se anotó sin señal, se respeta su hora y su día).
   var RELOJ = null, LOCAL_MODO = false, TMP = null, TMP_USAR = null, REALES = null, SIN_CARGAR = false, ESCRIBIO = false, SIN_RED_HASTA = 0;
@@ -82,10 +83,11 @@ var API = (function () {
     ['repartidores', 'repartidores', function (q) { return q.order('orden').order('id'); }],
     ['clientes', 'clientes', null],
     ['progreso', 'progreso', function (q) { return q.order('fecha').order('id'); }],
-    ['malMovs', 'maleta_movs', porHora, 'nuevas']
+    ['malMovs', 'maleta_movs', porHora, 'nuevas'],
+    ['cobros', 'fiado_cobros', porHora]   // 15 dic: lo que pagan de los fiados
   ];
   var CLAVE_DE = {}; TABLAS.forEach(function (t) { CLAVE_DE[t[1]] = t[0]; });
-  var CON_HORA = { ventas: 1, mayoreo: 1, ventas_repartidor: 1, perdidas: 1, movimientos: 1, garantias: 1, maleta_movs: 1 };
+  var CON_HORA = { ventas: 1, mayoreo: 1, ventas_repartidor: 1, perdidas: 1, movimientos: 1, garantias: 1, maleta_movs: 1, fiado_cobros: 1 };
   var LOCAL = null;   // { v, t: {clave: filas}, cam: {tabla: n}, hasta: {clave: actualizado}, borr, completo, sinc }
   var IDB = (function () {
     var dbp = null;
@@ -127,7 +129,8 @@ var API = (function () {
           return ordenar(out);
         });
       }
-      return todo(tabla, d[2]).then(function (filas) { if (d[3] === 'nuevas') nuevo.hasta[k] = maxAct(filas); return filas; });
+      var p = todo(tabla, d[2]).then(function (filas) { if (d[3] === 'nuevas') nuevo.hasta[k] = maxAct(filas); return filas; });
+      return k === 'cobros' ? p.catch(function (e) { if (esDeRed(e)) throw e; return []; }) : p;
     });
     if (completo) pedidos.push(sb.from('borrados').select('id').order('id', { ascending: false }).limit(1).then(function (r) { nuevo.borr = r.error || !r.data.length ? 0 : r.data[0].id; }));
     else if (conNuevas) pedidos.push(sb.from('borrados').select('id,tabla,fila').gt('id', L.borr || 0).order('id').then(function (r) { err(r.error); return r.data; }));
@@ -148,7 +151,7 @@ var API = (function () {
     var aj = {}; t.ajustes.forEach(function (a) { aj[a.clave] = a.valor; });
     return { M: M, modelos: t.modelos, sabores: t.sabores, stock: t.stock, ventas: t.ventas, mayoreo: t.mayoreo, mayItems: t.mayItems,
              reps: t.reps.filter(enMes), perdidas: t.perdidas.filter(enMes), movs: t.movs, garantias: t.garantias, dias: t.dias, aj: aj,
-             repartidores: t.repartidores, clientes: t.clientes, progreso: t.progreso, malMovs: t.malMovs, sinc: L.sinc };
+             repartidores: t.repartidores, clientes: t.clientes, progreso: t.progreso, malMovs: t.malMovs, cobros: t.cobros || [], sinc: L.sinc };
   }
 
   function armar(R) {
@@ -373,7 +376,21 @@ var API = (function () {
     R.modelos.forEach(function (m) { if (Number(m.precio) > 0) precios[m.nombre] = Number(m.precio); });
     var nombresRep = R.repartidores.filter(function (x) { return x.activo; }).map(function (x) { return x.nombre; });
     var config = { precios: precios, repartidores: nombresRep, quien: (L.quien_extra || ['Héctor']).concat(nombresRep),
-                   pagos: L.pagos || ['Efectivo', 'Transferencia', MIXTO], mixto: MIXTO, origenes: ori };
+                   pagos: (L.pagos || ['Efectivo', 'Transferencia', MIXTO]).filter(function (p) { return p !== FIADO; }).concat([FIADO]), mixto: MIXTO, fiado: FIADO, origenes: ori };
+
+    // ----- Fiados (15 dic): quién debe y cuánto. Lo que pagan después entra el día que lo pagan. -----
+    var cobrosDe = {}; (R.cobros || []).forEach(function (c) { (cobrosDe[c.venta_id] = cobrosDe[c.venta_id] || []).push(c); });
+    var fiados = R.ventas.filter(function (v) { return v.pago === FIADO; }).map(function (v) {
+      var cs = (cobrosDe[v.id] || []).map(function (c) { return { id: c.id, dia: c.dia, etiqueta: etiqueta(c.dia), monto: Number(c.monto) || 0, pago: c.pago, quien: c.quien || '' }; });
+      var pagado = Number(v.efectivo) || 0, cobrado = cs.reduce(function (a, c) { return a + c.monto; }, 0);
+      return { fila: v.id, iso: v.dia, dia: etiqueta(v.dia), dias: Math.round((Date.parse(hoyIso()) - Date.parse(v.dia)) / 86400000), modelo: v.modelo, sabor: v.sabor,
+               precio: Number(v.precio) || 0, pagado: pagado, cobrado: cobrado, debe: Math.max(0, (Number(v.precio) || 0) - pagado - cobrado),
+               quien: v.quien || '', cliente: v.cliente || '', cobros: cs };
+    });
+    // Cobros de fiado del mes por día (para el dinero de cada día y el corte)
+    var cobrosMes = [];
+    fiados.forEach(function (f) { f.cobros.forEach(function (c) { if (c.dia >= M.ini && c.dia <= M.fin)
+      cobrosMes.push({ id: c.id, d: partes(c.dia).d, monto: c.monto, pago: c.pago, quien: c.quien, cliente: f.cliente, que: f.modelo + ' · ' + f.sabor }); }); });
 
     // ----- Garantías -----
     var garantias = R.garantias.map(function (g) {
@@ -398,7 +415,7 @@ var API = (function () {
       stock: { modelos: modelos, hayConteo: R.sabores.some(function (s) { return s.conteo !== null; }), metaStock: escObj, restockDisp: restockDisp, piezas: piezasTot, valor: valorTot },
       perdidas: perdidas, repartidores: repartidores, mayoreo: mayoreo,
       clientes: { lista: lista, origen: origen, mejor: mejor && mejor.ventas ? mejor.origen : '' },
-      config: config, garantias: garantias, progreso: progreso, maletas: maletas, hora: R.sinc || new Date().toISOString(),
+      config: config, fiados: fiados, cobrosFiado: cobrosMes, garantias: garantias, progreso: progreso, maletas: maletas, hora: R.sinc || new Date().toISOString(),
       cola: { n: COLA.length, fallos: FALLOS.slice(), sinRed: !hayRed() }
     };
   }
@@ -503,7 +520,13 @@ var API = (function () {
     if (!o.modelo || !o.sabor) throw new Error('Falta el modelo o el sabor.');
     if (!(o.precio > 0)) throw new Error('Falta el precio.');
     if (o.comision !== null && !(o.comision >= 0)) throw new Error('La comisión no está bien.');
-    if (['Efectivo', 'Transferencia', MIXTO].indexOf(o.pago) < 0) throw new Error('Falta cómo pagó.');
+    if (['Efectivo', 'Transferencia', MIXTO, FIADO].indexOf(o.pago) < 0) throw new Error('Falta cómo pagó.');
+    if (o.pago === FIADO) {
+      var pe = redondo(v.efectivo) || 0;
+      if (!(pe >= 0 && pe < o.precio)) throw new Error('Lo que pagó debe ser menos de ' + o.precio + '.');
+      if (!o.cliente || /^cliente nuevo$/i.test(o.cliente)) throw new Error('Escribe quién quedó a deber.');
+      o.efectivo = pe; o.transferencia = 0;
+    }
     if (!o.quien) throw new Error('Falta quién entregó.');
     if (o.pago === MIXTO) {
       var e = redondo(v.efectivo), t = redondo(v.transferencia);
@@ -605,6 +628,19 @@ var API = (function () {
       }));
       return cargar();
     },
+    // 15 dic: te pagaron (todo o una parte) un fiado
+    fiadoCobrar: async function (fila, monto, pago, quien) {
+      var v = CACHE.ventas.filter(function (x) { return x.id === Number(fila); })[0];
+      if (!v || v.pago !== FIADO) throw new Error('No encontré ese fiado. Actualiza.');
+      var ya = (CACHE.cobros || []).filter(function (c) { return c.venta_id === v.id; }).reduce(function (a, c) { return a + (Number(c.monto) || 0); }, 0);
+      var debe = (Number(v.precio) || 0) - (Number(v.efectivo) || 0) - ya, m = redondo(monto);
+      if (!(m > 0)) throw new Error('Escribe cuánto pagó.');
+      if (m > debe) throw new Error('Solo debe ' + dinero(debe) + '.');
+      if (['Efectivo', 'Transferencia'].indexOf(pago) < 0) throw new Error('Escoge cómo pagó.');
+      await ins('fiado_cobros', { venta_id: v.id, dia: hoyIso(), monto: m, pago: pago, quien: txt(quien).slice(0, 40) || null });
+      return cargar();
+    },
+    fiadoQuitarCobro: async function (id) { await del('fiado_cobros', 'id', Number(id)); return cargar(); },
     garantiaNueva: async function (g) {
       var t = function (x) { return txt(x).slice(0, 120); };
       if (!t(g.modelo) || !t(g.sabor)) throw new Error('Falta el vape que salió malo.');

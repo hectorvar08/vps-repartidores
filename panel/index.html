@@ -259,6 +259,7 @@
   .chips.desliza { flex-wrap:nowrap; overflow-x:auto; margin:0 -18px; padding:0 18px 4px; scrollbar-width:none; }
   .chips.desliza .chip { flex:none; }
   .error-campo { color:var(--rojo); font-size:13px; margin-top:6px; min-height:0; }
+  .fiado-item { display:flex; align-items:center; gap:12px; width:100%; text-align:left; margin-top:8px; }  /* 15 dic */
   .sugs { background:var(--capa); border:1px solid var(--linea); border-radius:12px; margin-top:6px; overflow-y:auto; max-height:320px; box-shadow:var(--sombra); }
   .sugs button { display:block; width:100%; text-align:left; padding:12px 14px; min-height:46px; border-top:1px solid var(--linea); font-size:16px; }
   .sugs button:first-child { border-top:none; }
@@ -594,7 +595,7 @@
   .login form { width:100%; max-width:360px; display:flex; flex-direction:column; gap:10px; margin-top:8px; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="api.js?v=9"></script>
+<script src="api.js?v=10"></script>
 <script src="../menu/menu.js?v=3"></script>
 <script>MenuVPS.base = '../menu/';</script>
 
@@ -882,6 +883,8 @@ function avisos() {
   var a = [], hoy = D.hoy;
   var pc = pendientesComision();
   if (pc.length) a.push({ color:'var(--ambar)', txt:'<b>' + pc.length + (pc.length === 1 ? ' venta' : ' ventas') + '</b> sin comisión', fn:'abrirComisiones()' });
+  var fd = fiadosPend();
+  if (fd.length) a.push({ color:'var(--ambar)', txt:'🤝 Te deben <b>' + dinero(fd.reduce(function (s, f) { return s + f.debe; }, 0)) + '</b> de ' + fd.length + (fd.length === 1 ? ' fiado' : ' fiados'), fn:"irAFiados()" });
   // Sin avisos de gasolina ni de cerrar el día (los quitó él el 28 nov).
   var pgA = calcProgreso();
   if (pgA && pgA.faltaAnotar) a.push({ color:'var(--agua)', txt:'Anota tus <b>seguidores y vistas</b> de la semana', fn:'abrirAnotarProgreso()' });
@@ -1087,17 +1090,20 @@ function elegirCorte(q) {
   e.innerHTML = '<h2 class="elegante">Corte del repartidor</h2>' + corteHtml(D.hoy);
 }
 function corteDia(d, quien) {
-  var r = { n:0, efe:0, tra:0, sinDesglose:0, com:0, pendCom:0 };
+  var r = { n:0, efe:0, tra:0, sinDesglose:0, com:0, pendCom:0, fio:0 };
   diaVentas(d).ventas.forEach(function (v) {
     if (v.quien !== quien) return;
     var monto = Number(v.precio) || 0;
     r.n++;
     if (v.pago === 'Efectivo') r.efe += monto;
     else if (v.pago === 'Transferencia') r.tra += monto;
+    else if (v.pago === D.config.fiado) { r.efe += Number(v.efectivo) || 0; r.fio += monto - (Number(v.efectivo) || 0); }   // 15 dic
     else if (v.pago === D.config.mixto && v.efectivo !== null && v.efectivo !== undefined && v.transferencia !== null && v.transferencia !== undefined) { r.efe += Number(v.efectivo); r.tra += Number(v.transferencia); }
     else r.sinDesglose += monto;
     if (v.comision !== null && v.comision !== undefined) r.com += v.comision; else r.pendCom++;
   });
+  // Fiados que este repartidor cobró hoy
+  (D.cobrosFiado || []).forEach(function (c) { if (c.d === d && c.quien === quien) { if (c.pago === 'Efectivo') r.efe += c.monto; else r.tra += c.monto; } });
   r.total = r.efe + r.tra + r.sinDesglose;
   var gr = (D.dias[d - 1] || {}).gasRep || {}; r.gas = Number(gr[quien]) || 0;
   r.entrega = r.efe - r.com - r.gas;
@@ -1116,6 +1122,7 @@ function corteHtml(d) {
   h += '<div class="suave" style="font-size:14px;margin-bottom:4px">' + m.n + (m.n === 1 ? ' venta hoy' : ' ventas hoy') + '</div>';
   // 11 dic: orden que él pidió
   h += '<div class="linea-dinero"><span>💵 Efectivo</span><span class="num">' + dinero(m.efe) + '</span></div>';
+  if (m.fio) h += '<div class="linea-dinero"><span>🤝 Fió (no trae ese dinero)</span><span class="num">' + dinero(m.fio) + '</span></div>';
   h += '<div class="linea-dinero"><span>🏦 Transferencias</span><span class="num">' + dinero(m.tra) + '</span></div>';
   h += '<div class="linea-dinero"><span><b>Total cobrado</b></span><span class="num">' + dinero(m.total) + '</span></div>';
   h += '<div class="linea-dinero"><span>Comisiones' + (m.pendCom ? ' <span class="falta">⚠️ ' + m.pendCom + (m.pendCom > 1 ? ' sin comisión' : ' sin comisión') + '</span>' : '') + '</span><span class="num">− ' + dinero(m.com) + '</span></div>';
@@ -1129,7 +1136,7 @@ function corteHtml(d) {
 
 // ===================== MI DINERO =====================
 function dineroDia(d) {
-  var r = { efe:0, tra:0, nEfe:0, nTra:0, nMix:0, sinDesglose:0, extra:0, comision:{}, comTotal:0, pendCom:0, efePor:{}, traLista:[] };
+  var r = { efe:0, tra:0, nEfe:0, nTra:0, nMix:0, nFiado:0, fio:0, sinDesglose:0, extra:0, comision:{}, comTotal:0, pendCom:0, efePor:{}, traLista:[] };
   // info = { quien, que, cliente, hora } para el desglose al tocar Efectivo / Transferencias (11 dic)
   var sumar = function (pago, monto, ef, tr, info) {
     monto = Number(monto) || 0; info = info || {};
@@ -1138,6 +1145,7 @@ function dineroDia(d) {
     var tra = function (x) { r.tra += x; r.traLista.push({ quien:q, que:info.que || '', cliente:info.cliente || '', hora:info.hora || '', monto:x }); };
     if (pago === 'Efectivo') { efe(monto); r.nEfe++; }
     else if (pago === 'Transferencia') { tra(monto); r.nTra++; }
+    else if (pago === D.config.fiado) { r.nFiado++; if (Number(ef) > 0) efe(Number(ef)); r.fio += monto - (Number(ef) || 0); }   // 15 dic: solo lo que pagó
     else if (pago === D.config.mixto) {
       r.nMix++;
       if (ef !== null && ef !== undefined && tr !== null && tr !== undefined) { efe(Number(ef)); tra(Number(tr)); }
@@ -1149,6 +1157,8 @@ function dineroDia(d) {
     if (v.comision !== null && v.comision !== undefined) { r.comision[v.quien] = (r.comision[v.quien] || 0) + v.comision; r.comTotal += v.comision; }
     else if (v.quien && v.quien !== 'Héctor') r.pendCom++;
   });
+  // Lo que te pagaron hoy de fiados (de cualquier día)
+  (D.cobrosFiado || []).forEach(function (c) { if (c.d === d) sumar(c.pago, c.monto, null, null, { quien:c.quien || 'Héctor', que:'Pago de fiado · ' + c.que, cliente:c.cliente }); });
   D.mayoreo.forEach(function (p) { if (p.dia === d) p.items.forEach(function (x) { sumar(x.pago || 'Efectivo', x.total, null, null, { quien:p.quien || 'Mayoreo', que:'Mayoreo · ' + x.modelo + ' · ' + x.sabor + (x.piezas > 1 ? ' ×' + x.piezas : ''), hora:'' }); r.extra++; }); });
   D.mayoreo.forEach(function (p) { if (p.dia === d && p.comision) { var q = p.quien || 'Mayoreo'; r.comision[q] = (r.comision[q] || 0) + p.comision; r.comTotal += p.comision; } });
   D.repartidores.forEach(function (x) { if (x.dia === etiqueta(d)) { sumar(x.pago || 'Efectivo', x.precio, null, null, { quien:(x.repartidor || 'Repartidor') + ' (venta a repartidor)', que:(x.modelo || '') + (x.sabor ? ' · ' + x.sabor : '') }); r.extra++; } });
@@ -1427,6 +1437,8 @@ function pintarPendientes() {
     return '<button class="aviso-item" onclick="' + x.fn + '"><span class="punto" style="background:' + x.color + '"></span><span class="txt">' + x.txt + '</span>' + svg('flecha') + '</button>';
   }).join('') : '<div class="caja vacio">Todo al día. Nada pendiente.</div>';
 
+  h += fiadosHtml();
+
   // Actividad de hoy
   var act = D.actividad.dias[D.hoy - 1] || { vals:[] }, metasAct = [metaDia(2), metaDia(3), metaDia(4), null, null];
   h += '<h2>Actividad de hoy</h2><div class="caja" id="act-hoy">';
@@ -1439,6 +1451,62 @@ function pintarPendientes() {
 
   h += tarjetaProgreso();
   $('v-pendientes').innerHTML = h;
+}
+// ----- Fiados (15 dic) -----
+function fiadosPend() { return (D.fiados || []).filter(function (f) { return f.debe > 0; }); }
+function irAFiados() { var e = $('fiados'); if (e) e.scrollIntoView({ behavior:'smooth', block:'start' }); }
+function haceTxt(n) { return n <= 0 ? 'hoy' : n === 1 ? 'ayer' : 'hace ' + n + ' días'; }
+function fiadosHtml() {
+  var fd = fiadosPend().slice().sort(function (a, b) { return a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : a.fila - b.fila; });
+  if (!fd.length) return '';
+  var tot = fd.reduce(function (s, f) { return s + f.debe; }, 0);
+  var h = '<h2 id="fiados">🤝 Te deben</h2><div class="caja"><div class="fila"><div><div class="suave" style="font-size:14px">Total fiado</div><div class="num" style="font-size:30px;font-weight:700">' + dinero(tot) + '</div></div>' +
+          '<div class="tenue" style="text-align:right">' + fd.length + (fd.length === 1 ? ' fiado' : ' fiados') + '</div></div></div>';
+  fd.forEach(function (f) {
+    var abono = f.pagado + f.cobrado;
+    h += '<button class="caja fiado-item" style="border-left:4px solid ' + (f.dias >= 7 ? 'var(--rojo)' : 'var(--ambar)') + '" onclick="abrirFiado(' + f.fila + ')">' +
+         '<div style="flex:1;min-width:0"><b>' + esc(f.cliente || 'Sin nombre') + '</b><div class="suave" style="font-size:14px">' + esc(f.modelo) + ' · ' + esc(f.sabor) + '</div>' +
+         '<div class="tenue">' + (f.quien === 'Héctor' ? 'Fiaste tú' : 'Fió ' + esc(f.quien)) + ' · ' + esc(f.dia) + ' (' + haceTxt(f.dias) + ')' + (abono ? ' · pagó ' + dinero(abono) : '') + '</div></div>' +
+         '<div style="text-align:right"><div class="num" style="font-weight:700;font-size:18px">' + dinero(f.debe) + '</div>' + (abono ? '<div class="tenue">de ' + dinero(f.precio) + '</div>' : '') + '</div></button>';
+  });
+  return h;
+}
+var FI = null;
+function abrirFiado(fila) {
+  var f = (D.fiados || []).filter(function (x) { return x.fila === fila; })[0]; if (!f) return;
+  FI = { f:f, todo:true, pago:'Efectivo', quien:f.quien && D.config.quien.indexOf(f.quien) >= 0 ? f.quien : 'Héctor', monto:'' };
+  pintarFiado(); abrirHoja(null);
+}
+function pintarFiado() {
+  var f = FI.f, h = '<div class="agarre"></div><h3>Cobrar fiado</h3><div class="tenue">' + esc(f.cliente) + ' · ' + esc(f.modelo) + ' ' + esc(f.sabor) + ' · ' + (f.quien === 'Héctor' ? 'fiaste tú' : 'fió ' + esc(f.quien)) + ' el ' + esc(f.dia) + '</div>';
+  h += '<div class="caja" style="margin-top:14px;background:var(--capa2);box-shadow:none"><div class="fila"><span>Debe</span><b class="num" style="font-size:22px">' + dinero(f.debe) + '</b></div>' +
+       '<div class="tenue" style="margin-top:4px">Precio ' + dinero(f.precio) + (f.pagado ? ' · pagó ' + dinero(f.pagado) + ' al entregar' : '') + '</div>' +
+       f.cobros.map(function (c) { return '<div class="fila tenue" style="margin-top:4px"><span>Pagó ' + dinero(c.monto) + ' · ' + esc(c.pago) + ' · ' + esc(c.etiqueta) + (c.quien ? ' · ' + esc(c.quien) : '') + '</span><button class="tenue" style="min-height:32px" onclick="quitarCobro(' + c.id + ')">Quitar</button></div>'; }).join('') + '</div>';
+  h += '<div class="campo"><span class="lbl">¿Cuánto pagó?</span><div class="chips"><button class="chip' + (FI.todo ? ' sel' : '') + '" onclick="fiTodo(true)">Todo (' + dinero(f.debe) + ')</button><button class="chip' + (!FI.todo ? ' sel' : '') + '" onclick="fiTodo(false)">Una parte</button></div>' +
+       (FI.todo ? '' : '<input class="entrada num" id="fi-monto" inputmode="numeric" placeholder="$" style="margin-top:10px" value="' + esc(FI.monto) + '">') + '</div>';
+  h += '<div class="campo"><span class="lbl">¿Cómo pagó?</span>' + chipsHtml(['Efectivo', 'Transferencia'], FI.pago, 'fiPago') + '</div>';
+  h += '<div class="campo"><span class="lbl">¿Quién cobró?</span>' + chipsHtml(D.config.quien, FI.quien, 'fiQuien') + '</div>';
+  h += '<p class="suave" style="font-size:14px;margin-top:14px">Entra al dinero de hoy' + (FI.quien !== 'Héctor' ? ' y al corte de ' + esc(FI.quien) : '') + '.</p>';
+  h += '<div class="error-campo" id="fi-error"></div>';
+  h += '<div style="margin-top:14px"><button class="btn" id="fi-b" style="background:var(--agua)" onclick="guardarCobro()">Ya pagó</button><button class="btn sec" onclick="cerrarHoja()">Cancelar</button></div>';
+  $('hoja').innerHTML = h;
+}
+function fiLeer() { var e = $('fi-monto'); if (e) FI.monto = e.value; }
+function fiTodo(t) { fiLeer(); FI.todo = t; pintarFiado(); if (!t) $('fi-monto').focus(); }
+function fiPago(i) { fiLeer(); FI.pago = ['Efectivo', 'Transferencia'][i]; pintarFiado(); }
+function fiQuien(i) { fiLeer(); FI.quien = D.config.quien[i]; pintarFiado(); }
+function guardarCobro() {
+  fiLeer();
+  var m = FI.todo ? FI.f.debe : Math.round(Number(FI.monto));
+  if (!(m > 0)) { $('fi-error').textContent = 'Escribe cuánto pagó'; return; }
+  if (m > FI.f.debe) { $('fi-error').textContent = 'Solo debe ' + dinero(FI.f.debe); return; }
+  var b = $('fi-b'); b.disabled = true; b.textContent = 'Guardando…';
+  servidor('fiadoCobrar', [FI.f.fila, m, FI.pago, FI.quien], function () { cerrarHoja(); toast(m === FI.f.debe ? 'Fiado pagado' : 'Abono guardado'); },
+    function () { b.disabled = false; b.textContent = 'Ya pagó'; });
+}
+function quitarCobro(id) {
+  if (!confirm('¿Quitar este pago? Vuelve a quedar como deuda.')) return;
+  servidor('fiadoQuitarCobro', [id], function () { cerrarHoja(); toast('Pago quitado'); });
 }
 function cerrarDiaConfirm(d) {
   var dv = diaVentas(d);
@@ -1483,6 +1551,7 @@ function pintarFormVenta() {
   h += '<div class="campo dos"><div><label for="f-precio">Precio</label><input class="entrada num" id="f-precio" inputmode="numeric" value="' + (F.precio || '') + '" placeholder="$"></div>' +
        '<div><label for="f-com">Comisión</label><input class="entrada num" id="f-com" inputmode="numeric" value="' + (F.comision === null || F.comision === undefined ? '' : F.comision) + '" placeholder="' + (F.quien === 'Héctor' ? 'No aplica' : 'Pendiente') + '"></div></div>';
   h += '<div class="campo"><span class="lbl">Cómo pagó</span>' + chipsHtml(D.config.pagos, F.pago, 'fPago') + '</div>';
+  if (F.pago === D.config.fiado) h += '<div class="campo"><label for="f-efe">Pagó en efectivo al entregar</label><input class="entrada num" id="f-efe" inputmode="numeric" value="' + (F.efectivo || '') + '" placeholder="$0 (quedó a deber todo)"><div class="tenue" style="margin-top:6px">Lo demás queda a deber. Escribe abajo quién debe.</div></div>';
   if (F.pago === D.config.mixto) h += '<div class="campo dos"><div><label for="f-efe">Efectivo</label><input class="entrada num" id="f-efe" inputmode="numeric" value="' + (F.efectivo || '') + '" oninput="fMixto(\'efe\')"></div><div><label for="f-tra">Transferencia</label><input class="entrada num" id="f-tra" inputmode="numeric" value="' + (F.transferencia || '') + '" oninput="fMixto(\'tra\')"></div></div>';
   h += '<div class="campo"><span class="lbl">De dónde vino</span>' + chipsHtml(D.config.origenes, F.origen, 'fOrigen') + '</div>';
   h += '<div class="campo"><label for="f-cliente">Cliente</label><input class="entrada" id="f-cliente" autocomplete="off" value="' + esc(F.cliente || '') + '" placeholder="Escribe: cli 54…" oninput="sugerir(this.value)" onfocus="sugerir(this.value);this.scrollIntoView({block:\'center\'})"><div id="f-sug"></div></div>';
@@ -1546,13 +1615,16 @@ function fMixto(cual) {
 function guardarVenta() {
   leerCamposVenta();
   var err = !F.modelo ? 'Escoge el modelo' : !F.sabor ? 'Escoge el sabor' : !(Number(F.precio) > 0) ? 'Escribe el precio' :
-    (F.pago === D.config.mixto && (Number(F.efectivo) + Number(F.transferencia) !== Number(F.precio))) ? 'Efectivo + transferencia debe dar ' + dinero(Number(F.precio)) : '';
+    (F.pago === D.config.mixto && (Number(F.efectivo) + Number(F.transferencia) !== Number(F.precio))) ? 'Efectivo + transferencia debe dar ' + dinero(Number(F.precio)) :
+    (F.pago === D.config.fiado && !(Math.round(Number(F.efectivo) || 0) >= 0 && Math.round(Number(F.efectivo) || 0) < Number(F.precio))) ? 'Lo que pagó debe ser menos de ' + dinero(Number(F.precio)) :
+    (F.pago === D.config.fiado && (!String(F.cliente || '').trim() || /^cliente nuevo$/i.test(String(F.cliente).trim()))) ? 'Escribe quién quedó a deber' : '';
   if (err) { $('f-error').textContent = err; return; }
   var venta = { modelo:F.modelo, sabor:F.sabor, precio:F.precio, comision:F.comision === null || F.comision === undefined ? '' : F.comision, pago:F.pago,
                 quien:F.quien, origen:F.origen, cliente:F.cliente || '', efectivo:F.efectivo, transferencia:F.transferencia };
   var d = F.d, num = function (x) { return x === '' || x === null || x === undefined ? null : Number(x); };
   var local = { modelo:venta.modelo, sabor:venta.sabor, precio:Number(venta.precio), costo:costoDe(venta.modelo), comision:num(venta.comision),
-                pago:venta.pago, quien:venta.quien, origen:venta.origen, cliente:venta.cliente, guardando:true };
+                pago:venta.pago, quien:venta.quien, origen:venta.origen, cliente:venta.cliente, guardando:true,
+                efectivo:venta.pago === D.config.fiado ? (Number(venta.efectivo) || 0) : null };
   local.ganancia = local.precio - local.costo - (local.comision || 0);
   if (F.fila) {
     var x = buscarVenta(F.fila);
