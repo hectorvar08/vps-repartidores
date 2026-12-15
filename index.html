@@ -36,6 +36,11 @@
   button { font:inherit; color:inherit; border:none; cursor:pointer; background:none; }
   .btn { width:100%; padding:17px; border-radius:14px; font-size:17px; font-weight:700; background:var(--pitaya); color:#fff; margin-top:12px; box-shadow:0 6px 16px rgba(217,58,118,.25); }
   .btn:active { transform:scale(.98); }
+  .btn.chico { padding:13px; font-size:16px; background:var(--tarjeta); color:var(--pitaya); border:2px solid var(--pitaya); box-shadow:none; margin-top:10px; }
+  .btn.chico small { display:block; font-size:13px; font-weight:600; color:var(--suave); margin-top:1px; }
+  .guarda { color:var(--pitaya); font-size:13px; font-weight:700; }
+  .guarda-total { margin-top:10px; padding-top:10px; border-top:1px solid var(--linea); display:flex; justify-content:space-between; align-items:baseline; font-weight:700; }
+  .guarda-total b { color:var(--pitaya); font-family:Sora, Manrope, sans-serif; font-size:20px; }
   .btn.gris { background:var(--tarjeta); color:var(--texto); font-weight:600; box-shadow:var(--sombra); }
   .btn:disabled { opacity:.5; }
   .rejilla { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; }
@@ -154,20 +159,23 @@
         <div style="text-align:right"><div class="suave">Tu comisión</div><div class="grande" id="comision">$0</div></div>
       </div>
       <div class="suave" id="pendientes" style="margin-top:6px"></div>
+      <div id="guarda-total"></div>
     </div>
     <div id="caja-deshacer"></div>
     <button class="btn" onclick="nuevaVenta()">➕ ANOTAR VENTA</button>
+    <button class="btn chico" onclick="nuevaVenta(true)">Venta tuya</button>
     <div class="caja">
       <div class="paso" style="margin:0 0 6px">Mis ventas de hoy</div>
       <div id="lista"></div>
-      <button class="atras" style="margin-top:8px" onclick="garantiaOtroDia()">🛠 Garantía de una venta de otro día</button>
     </div>
+    <button class="btn gris" style="margin:14px 0 18px" onclick="garantiaOtroDia()">🛠 Garantía de una venta de otro día</button>
     <button class="atras" onclick="salir()">Cerrar sesión</button>
   </div>
 
   <!-- Venta -->
   <div id="p-modelo" class="pantalla">
     <button class="atras" onclick="ir('p-inicio')">‹ Cancelar</button>
+    <div class="paso" id="modelo-paso" style="display:none">Venta tuya</div>
     <h1>¿Qué modelo?</h1>
     <div id="modelos" class="rejilla"></div>
   </div>
@@ -232,6 +240,20 @@
       <button class="btn gris" id="cli-nuevo" onclick="$('cliente-input').value='Cliente nuevo';$('cli-sug').innerHTML=''">Es cliente nuevo</button>
     </div>
     <button class="btn" onclick="seguirOrigen()">Continuar</button>
+  </div>
+
+  <!-- 15 dic: venta tuya (a un cliente del repartidor): solo modelo y sabor -->
+  <div id="p-tuya" class="pantalla">
+    <button class="atras" onclick="ir('p-sabor')">‹ Atrás</button>
+    <div class="paso">Venta tuya</div>
+    <h1>¿Todo bien?</h1>
+    <div class="caja resumen" id="tuya-resumen"></div>
+    <div class="caja" style="text-align:center;background:var(--pitaya-suave);box-shadow:none">
+      <div class="suave">Guárdale a Héctor</div>
+      <div class="grande" style="color:var(--pitaya);font-size:40px" id="tuya-monto"></div>
+      <div class="suave">por esta pieza · lo demás es tuyo</div>
+    </div>
+    <button class="btn" onclick="registrar()">✅ REGISTRAR VENTA TUYA</button>
   </div>
 
   <div id="p-confirmar" class="pantalla">
@@ -426,7 +448,7 @@
                pagos:['Efectivo', 'Transferencia', 'Efectivo y transferencia', 'Fiado'], mixto:'Efectivo y transferencia', fiado:'Fiado',
                origenes:['WhatsApp', 'Marketplace', 'Instagram', 'Grupo'], segDeshacer:120 };
   function armarCat(c) {
-    var o = { nombres:c.nombres || [],
+    var o = { nombres:c.nombres || [], preciosRep:c.precios_rep || {},
       modelos:(c.modelos || []).filter(function (m) { return m.sabores.length; }).map(function (m) { return { nombre:m.nombre, precio:m.precio, sabores:m.sabores }; }),
       todos:(c.modelos || []).filter(function (m) { return (m.todos || []).length; }).map(function (m) { return { nombre:m.nombre, precio:m.precio, sabores:m.todos }; }) };
     for (var k in FIJO) o[k] = FIJO[k];
@@ -446,6 +468,10 @@
                efectivo:v.efectivo === null || v.efectivo === undefined ? '' : Number(v.efectivo), cliente:v.cliente || '',
                fila:v.id, garantia:v.garantia || null, _hora:v.hora, _reg:v.registro };
     });
+    (h.tuyas || []).forEach(function (v) {
+      ventas.push({ modelo:v.modelo, sabor:v.sabor, precio:Number(v.precio), tuya:true, fila:null, _hora:v.hora, _reg:v.registro });
+    });
+    ventas.sort(function (a, b) { return Date.parse(a._hora) - Date.parse(b._hora); });
     var des = null, ult = ventas.filter(function (v) { return v._reg; }).pop();
     if (ult) { var seg = FIJO.segDeshacer - (Date.now() - Date.parse(ult._hora)) / 1000; if (seg > 0) des = { id:ult._reg, segundos:Math.floor(seg), modelo:ult.modelo, sabor:ult.sabor }; }
     return { dia:etiquetaDia(h.dia), ventas:ventas, comision:Number(h.comision) || 0, pendientes:h.pendientes || 0, deshacer:des };
@@ -597,7 +623,10 @@
       .concat(pend.map(function (v) { return { v:v, local:true, falla:v.falla, error:v.error, otroDia:v.dia && v.dia !== hoyDia }; }));
     $('hola').textContent = 'Hola, ' + S.nombre + ' 👋';
     $('dia').textContent = 'Hoy: ' + hoyDia;
-    $('n-ventas').textContent = h.ventas.length + pendHoy.length;
+    var esTuya = function (v) { return v.tuya; };
+    $('n-ventas').textContent = h.ventas.filter(function (v) { return !v.tuya; }).length + pendHoy.filter(function (v) { return !v.tuya; }).length;
+    var tuyas = h.ventas.filter(esTuya).concat(pendHoy.filter(esTuya)), guarda = tuyas.reduce(function (s, v) { return s + Number(v.precio); }, 0);
+    $('guarda-total').innerHTML = tuyas.length ? '<div class="guarda-total"><span>Guárdale a Héctor <span class="suave" style="font-weight:500">(' + tuyas.length + (tuyas.length === 1 ? ' venta tuya' : ' ventas tuyas') + ')</span></span><b>' + dinero(guarda) + '</b></div>' : '';
     $('comision').textContent = dinero(h.comision);
     var np = h.pendientes + pendHoy.length;
     $('pendientes').textContent = np ? (np === 1 ? '1 venta con comisión pendiente' : np + ' ventas con comisión pendiente') : '';
@@ -605,9 +634,10 @@
       var v = x.v, der;
       if (x.local && x.error) der = '<div class="error-venta" onclick="ventaConError(\'' + v.id + '\')">No se guardó ⚠️<br><span class="suave">tócala</span></div>';
       else if (x.local) der = x.falla || !EN_LINEA ? '<div class="sin-guardar" onclick="enviarCola(true)">📵 En tu cel<br><span class="suave">se sube sola</span></div>' : '<div class="guardando">subiendo…</div>';
+      else if (v.tuya) der = '<div style="text-align:right"><div class="suave" style="font-size:12px">guárdale</div><div class="com" style="color:var(--pitaya)">' + dinero(v.precio) + '</div></div>';
       else der = v.comision === null ? '<div class="pend">pendiente</div>' : '<div class="com">' + dinero(v.comision) + '</div>';
-      var toca = !x.local && v.fila ? ' style="cursor:pointer" onclick="abrirVentaRep(' + v.fila + ')"' : '';
-      return '<div class="venta fila"' + toca + '><div><b>' + esc(v.modelo) + '</b>' + (x.otroDia ? ' <span class="tag-dia">' + esc(v.dia) + '</span>' : '') + '<div class="suave">' + esc(v.sabor) + ' · ' + dinero(v.precio) + '</div>' +
+      var toca = !x.local && v.fila && !v.tuya ? ' style="cursor:pointer" onclick="abrirVentaRep(' + v.fila + ')"' : '';
+      return '<div class="venta fila"' + toca + '><div><b>' + esc(v.modelo) + '</b>' + (x.otroDia ? ' <span class="tag-dia">' + esc(v.dia) + '</span>' : '') + '<div class="suave">' + esc(v.sabor) + (v.tuya ? '' : ' · ' + dinero(v.precio)) + '</div>' + (v.tuya ? '<div class="guarda">Venta tuya</div>' : '') +
         (v.pago === CAT.fiado ? '<div class="fiado-tag">' + txtFiado(v) + '</div>' : '') +
         (v.garantia ? '<div class="guardando">🛠 Garantía · ' + esc(v.garantia.falla) + '</div>' : '') + '</div>' + der + '</div>';
     }).join('') : '<div class="suave">Todavía no tienes ventas hoy.</div>';
@@ -664,13 +694,20 @@
     }
     return S.listaTodos;
   }
-  function nuevaVenta() {
+  // Precio por pieza que el repartidor le guarda a Héctor en una venta tuya (0 = ese modelo no tiene).
+  function precioRep(modelo) {
+    var P = CAT.preciosRep || {}, k = String(modelo || '').toLowerCase();
+    for (var n in P) if (n.toLowerCase() === k) return Number(P[n]) || 0;
+    return 0;
+  }
+  function nuevaVenta(tuya) {
     if (S.verificando) return;
-    S.venta = {};
+    S.venta = { tuya:!!tuya };
+    $('modelo-paso').style.display = tuya ? 'block' : 'none';
     // Primero los que tienen foto (recuadros grandes) y abajo los que no (recuadros chicos, solo nombre).
     var conFoto = [], sinFoto = [];
     var LM = modelosVenta();
-    LM.forEach(function (m, i) { (fotoModelo(m.nombre) ? conFoto : sinFoto).push(i); });
+    LM.forEach(function (m, i) { if (tuya && !precioRep(m.nombre)) return; (fotoModelo(m.nombre) ? conFoto : sinFoto).push(i); });
     $('modelos').innerHTML = conFoto.map(function (i) {
       var m = LM[i];
       return '<button class="op op-foto" onclick="escogerModelo(' + i + ')"><img src="' + fotoModelo(m.nombre) + '" alt="" loading="lazy"><span class="nom">' + esc(m.nombre) + '</span></button>';
@@ -689,6 +726,12 @@
   }
   function escogerSabor(j) {
     var m = S.venta.m; S.venta.sabor = m.sabores[j];
+    if (S.venta.tuya) {   // venta tuya: ya no pide precio ni pago
+      S.venta.precio = precioRep(m.nombre); S.venta.pago = 'Efectivo';
+      $('tuya-resumen').innerHTML = '<div>Modelo: <b>' + esc(m.nombre) + '</b></div><div>Sabor: <b>' + esc(S.venta.sabor) + '</b></div>';
+      $('tuya-monto').textContent = dinero(S.venta.precio);
+      ir('p-tuya'); return;
+    }
     $('precio-input').value = '';
     if (m.precio) {
       $('precio-normal').innerHTML = '<button class="btn" onclick="precioNormal()">' + dinero(m.precio) + ' · Precio normal</button>' +
@@ -830,10 +873,11 @@
     var item = { id:id, nombre:S.nombre, modelo:v.modelo, sabor:v.sabor, precio:v.precio, descuento:v.descuento,
                  pago:v.pago, efectivo:v.efectivo, transferencia:v.transferencia, origen:v.origen || '', cliente:v.cliente || '',
                  ts:Date.now(), dia:diaHoy() };
+    if (v.tuya) { item.tipo = 'tuya'; item.tuya = true; }
     var c = cola(); c.push(item); guardarCola(c);
     if (!S.hoy) S.hoy = { dia:diaHoy(), ventas:[], comision:0, pendientes:0 };
     S.hoy.deshacer = { id:id, modelo:v.modelo, sabor:v.sabor, fin:Date.now() + CAT.segDeshacer * 1000 };
-    pintarHoy(); ir('p-inicio'); aviso(EN_LINEA && navigator.onLine !== false ? '¡Venta anotada!' : '¡Anotada! Se sube cuando haya señal', true);
+    pintarHoy(); ir('p-inicio'); aviso(v.tuya ? '¡Anotada! Guárdale ' + dinero(v.precio) + ' a Héctor' : EN_LINEA && navigator.onLine !== false ? '¡Venta anotada!' : '¡Anotada! Se sube cuando haya señal', true);
     enviarCola();
   }
   function enviarCola(manual) {

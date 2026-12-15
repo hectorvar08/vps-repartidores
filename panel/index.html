@@ -595,7 +595,7 @@
   .login form { width:100%; max-width:360px; display:flex; flex-direction:column; gap:10px; margin-top:8px; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="api.js?v=11"></script>
+<script src="api.js?v=12"></script>
 <script src="../menu/menu.js?v=3"></script>
 <script>MenuVPS.base = '../menu/';</script>
 
@@ -1090,7 +1090,7 @@ function elegirCorte(q) {
   e.innerHTML = '<h2 class="elegante">Corte del repartidor</h2>' + corteHtml(D.hoy);
 }
 function corteDia(d, quien) {
-  var r = { n:0, efe:0, tra:0, sinDesglose:0, com:0, pendCom:0, fio:0 };
+  var r = { n:0, efe:0, tra:0, sinDesglose:0, com:0, pendCom:0, fio:0, tuyas:0, nTuyas:0 };
   diaVentas(d).ventas.forEach(function (v) {
     if (v.quien !== quien) return;
     var monto = Number(v.precio) || 0;
@@ -1104,9 +1104,11 @@ function corteDia(d, quien) {
   });
   // Fiados que este repartidor cobró hoy
   (D.cobrosFiado || []).forEach(function (c) { if (c.d === d && c.quien === quien) { if (c.pago === 'Efectivo') r.efe += c.monto; else r.tra += c.monto; } });
+  // 15 dic: ventas suyas (a sus clientes): te guarda el precio por pieza
+  D.repartidores.forEach(function (x) { if (x.dia === etiqueta(d) && x.repartidor === quien) { r.tuyas += x.precio || 0; r.nTuyas++; } });
   r.total = r.efe + r.tra + r.sinDesglose;
   var gr = (D.dias[d - 1] || {}).gasRep || {}; r.gas = Number(gr[quien]) || 0;
-  r.entrega = r.efe - r.com - r.gas;
+  r.entrega = r.efe + r.tuyas - r.com - r.gas;
   return r;
 }
 function guardarGasRep(d, q) {
@@ -1118,13 +1120,14 @@ function corteHtml(d) {
   h += '<div class="chips corte-chips">' + CORTE_QUIENES.map(function (n) {
     return '<button class="chip' + (n === q ? ' sel' : '') + '" onclick="elegirCorte(\'' + n + '\')"><i style="background:' + (COLORES[n] || 'var(--tenue)') + '"></i>' + esc(n) + '</button>';
   }).join('') + '</div>';
-  if (!m.n) return h + '<div class="tenue" style="padding:6px 0 2px">' + esc(q) + ' no tiene ventas hoy todavía.</div>';
+  if (!m.n && !m.nTuyas) return h + '<div class="tenue" style="padding:6px 0 2px">' + esc(q) + ' no tiene ventas hoy todavía.</div>';
   h += '<div class="suave" style="font-size:14px;margin-bottom:4px">' + m.n + (m.n === 1 ? ' venta hoy' : ' ventas hoy') + '</div>';
   // 11 dic: orden que él pidió
   h += '<div class="linea-dinero"><span>💵 Efectivo</span><span class="num">' + dinero(m.efe) + '</span></div>';
   if (m.fio) h += '<div class="linea-dinero"><span>🤝 Fió (no trae ese dinero)</span><span class="num">' + dinero(m.fio) + '</span></div>';
   h += '<div class="linea-dinero"><span>🏦 Transferencias</span><span class="num">' + dinero(m.tra) + '</span></div>';
   h += '<div class="linea-dinero"><span><b>Total cobrado</b></span><span class="num">' + dinero(m.total) + '</span></div>';
+  if (m.nTuyas) h += '<div class="linea-dinero"><span>👤 Ventas suyas (' + m.nTuyas + ') · te guarda</span><span class="num">+ ' + dinero(m.tuyas) + '</span></div>';
   h += '<div class="linea-dinero"><span>Comisiones' + (m.pendCom ? ' <span class="falta">⚠️ ' + m.pendCom + (m.pendCom > 1 ? ' sin comisión' : ' sin comisión') + '</span>' : '') + '</span><span class="num">− ' + dinero(m.com) + '</span></div>';
   h += '<div class="linea-dinero" style="align-items:center"><span>⛽ Gasolina</span><span class="gas-rep"><input class="entrada num" id="gr-in" inputmode="numeric" placeholder="$0" value="' + (m.gas || '') + '">' +
        '<button class="chip" id="gr-b" onclick="guardarGasRep(' + d + ',\'' + q + '\')">Guardar</button></span></div>';
