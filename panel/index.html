@@ -13,7 +13,7 @@
 <meta name="theme-color" content="#EEEFF5">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700&family=Playfair+Display:ital,wght@0,600;1,500;1,600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700&family=Playfair+Display:ital,wght@0,600;1,500;1,600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
   :root {
     --noche:#EEEFF5; --capa:#FFFFFF; --capa2:#E9EAF2; --linea:#E1E3EC; --texto:#1E2132; --suave:#50556B; --tenue:#6B7088;
@@ -346,6 +346,10 @@
   .meta-fila .fila { align-items:baseline; }
   .meta-fila button.obj { color:var(--suave); font-size:14px; text-decoration:underline dotted; text-underline-offset:3px; min-height:32px; }
 
+  /* 14 dic: aviso de sin señal / por subir, en letra chiquita junto al mes (solo sale cuando hace falta) */
+  .red-txt { font-size:12px; font-weight:700; white-space:nowrap; cursor:pointer; }
+  .red-txt.sin { color:var(--ambar); } .red-txt.sube { color:var(--verde); } .red-txt.mal { color:var(--rojo); }
+  body.con-red .hace { display:none; }
   .toast { position:fixed; left:16px; right:16px; bottom:calc(var(--nav) + var(--abajo) + 16px); max-width:528px; margin:0 auto; padding:14px 16px; border-radius:14px; font-weight:700; text-align:center; transform:translateY(20px); opacity:0; transition:.2s; z-index:20; pointer-events:none; }
   .toast.ver { transform:none; opacity:1; }
   .toast.ok { background:var(--agua); color:#fff; }
@@ -590,7 +594,7 @@
   .login form { width:100%; max-width:360px; display:flex; flex-direction:column; gap:10px; margin-top:8px; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="api.js?v=8"></script>
+<script src="api.js?v=9"></script>
 <script src="../menu/menu.js?v=3"></script>
 <script>MenuVPS.base = '../menu/';</script>
 
@@ -683,8 +687,34 @@ function ajustarDia(d, v, signo) {
   var c = D.dias[d - 1]; if (!c) return;
   c.ventas += signo; c.ganancia += signo * ((Number(v.precio) || 0) - (Number(v.costo) || 0) - (Number(v.comision) || 0));
 }
+function estadoRed() {
+  var c = API.estadoCola(), n = c.n, sin = c.sinRed || navigator.onLine === false;
+  if (c.fallos.length) return { cls:'mal', t:'⚠️ ' + (c.fallos.length === 1 ? '1 no se subió' : c.fallos.length + ' no se subieron') + ' · ver' };
+  if (sin) return { cls:'sin', t:'📵 Sin señal' + (n ? ' · ' + n + ' por subir' : '') };
+  if (n) return { cls:'sube', t:'⏫ Subiendo ' + n + '…' };
+  return null;
+}
+function htmlRed() { var e = estadoRed(); return '<span class="red-txt' + (e ? ' ' + e.cls : '') + '" onclick="verRed()">' + (e ? ' · ' + e.t : '') + '</span>'; }
+function pintarRed() {
+  var e = estadoRed();
+  document.body.classList.toggle('con-red', !!e);
+  document.querySelectorAll('.red-txt').forEach(function (x) { x.className = 'red-txt' + (e ? ' ' + e.cls : ''); x.textContent = e ? ' · ' + e.t : ''; });
+}
+var QUE_ES = { ventaNueva:'Venta', ventaEditar:'Cambio a una venta', ventaComision:'Comisión', ventaBorrar:'Venta borrada', cierreGuiado:'Cierre del día',
+  guardarGasolina:'Gasolina', guardarGasRep:'Gasolina de repartidor', guardarActividad:'Actividad', perdidaNueva:'Venta perdida', perdidaBorrar:'Venta perdida borrada',
+  repartidorNueva:'Venta a repartidor', repartidorBorrar:'Venta a repartidor borrada', mayoreoNuevo:'Mayoreo', garantiaNueva:'Garantía', stockEntrada:'Entrada o salida de stock',
+  maletaMover:'Maleta', maletaBorrarMov:'Movimiento de maleta borrado', progresoAnotar:'Progreso' };
+function verRed() {
+  var c = API.estadoCola();
+  if (!c.fallos.length) { if (!c.sinRed) refrescar(true); return; }
+  abrirHoja('<h3>No se subió</h3><p class="suave">Esto lo anotaste sin señal y la base no lo aceptó. Revísalo y anótalo otra vez si hace falta.</p>' +
+    c.fallos.map(function (f) { return '<div class="caja" style="margin-bottom:8px"><b>' + esc(QUE_ES[f.que] || 'Cambio') + ' · ' + esc(new Date(f.cuando).toLocaleString('es-MX', { timeZone:'America/Tijuana', day:'numeric', month:'short', hour:'numeric', minute:'2-digit' })) + '</b><p class="suave" style="margin:4px 0 0">' + esc(f.por) + '</p></div>'; }).join('') +
+    '<div style="margin-top:16px"><button class="btn" onclick="API.quitarFallos();cerrarHoja();pintarRed()">Ya lo revisé</button></div>');
+}
+window.addEventListener('online', function () { API.volvioRed(); pintarRed(); if (D) refrescar(false); });
+window.addEventListener('offline', pintarRed);
 function recibir(d) {
-  var primera = !D; D = d; guardarLocal('vps-panel', d);
+  var primera = !D; D = d; guardarLocal('vps-panel', d); pintarRed();
   if (V.diaSel === null || V.diaSel > D.dias.length) V.diaSel = D.hoy;
   if (primera) { $('cargando').style.display = 'none'; }
   pintar();
@@ -699,7 +729,7 @@ function haceCuanto() {
   return s < 60 ? 'Actualizado ahorita' : s < 3600 ? 'Actualizado hace ' + Math.round(s / 60) + ' min' : 'Actualizado hace ' + Math.round(s / 3600) + ' h';
 }
 function cabeza(titulo, sub) {
-  return '<div class="cabeza"><div><h1>' + titulo + '</h1><div class="sub">' + sub + '</div></div>' +
+  return '<div class="cabeza"><div><h1>' + titulo + '</h1><div class="sub">' + sub + htmlRed() + '</div></div>' +
     '<button class="refrescar" aria-label="Actualizar" onclick="refrescar(true)">' + svg('refrescar') + '</button></div>';
 }
 
@@ -875,7 +905,7 @@ function pintarHoy() {
   var ventas = c.ventas || 0, gan = c.ganancia || 0;
   var com = dv.ventas.reduce(function (s, v) { return s + (v.comision || 0); }, 0);
   var R = 56, C = 2 * Math.PI * R, p = pct(ventas / metaV);
-  var h = cabeza(esc(c.etiqueta || 'Hoy'), esc(D.mes) + ' · ' + haceCuanto());
+  var h = cabeza(esc(c.etiqueta || 'Hoy'), esc(D.mes) + '<span class="hace"> · ' + haceCuanto() + '</span>');
   // Ganancia del mes contra la meta de $150,000 (2 dic)
   var META_GAN_MES = 150000, gasMes = D.dias.reduce(function (s, x) { return s + (Number(x && x.gasolina) || 0); }, 0),
       ganMes = D.dias.reduce(function (s, x) { return s + (Number(x && x.ganancia) || 0); }, 0) - gasMes, pm = Math.max(0, Math.min(1, ganMes / META_GAN_MES));
@@ -2633,6 +2663,44 @@ function guardarAnotarProgreso() {
 
 // ===================== MARKETPLACE (13 dic) =====================
 // Chats como los de Marketplace: foto de la publicación + nombre de Facebook. Adentro, revisión de confianza.
+// 14 dic: la foto grande de cada publicación ya no se baja con la lista; la lista usa una chiquita (mini)
+// y la grande se baja solo al abrir esa publicación y se queda guardada en el cel.
+var MK_COLS = 'id,titulo,precio,descripcion,modelo,publicada,hora,vistas,estado,borrada,creado,mini', MK_FOTOS = {};
+function mkGuardarLocalPubs() { guardarLocal('vps-mk-pubs', MK.pubs.map(function (p) { var o = Object.assign({}, p); delete o.foto; return o; })); }
+function mkMini(p) { return p ? (p.mini || p.foto || MK_FOTOS[p.id] || '') : ''; }
+function mkHacerMini(src, listo) {
+  var img = new Image();
+  img.onload = function () {
+    var M = 200, k = Math.min(1, M / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); listo(c.toDataURL('image/jpeg', 0.6));
+  };
+  img.src = src;
+}
+function mkFotoGrande(p) {
+  if (!p) return '';
+  var f = p.foto || MK_FOTOS[p.id]; if (f) return f;
+  if (p.id > 0 && !p._pidiendo) {
+    p._pidiendo = true;
+    API.idb.get('mkfoto-' + p.id).then(function (g) {
+      if (g) { MK_FOTOS[p.id] = g; if (V.mkp === p.id) pintarMkPub(); return; }
+      if (!p.mini) return;   // no tiene foto subida
+      sb.from('mk_pubs').select('foto').eq('id', p.id).single().then(function (r) {
+        if (r.data && r.data.foto) { MK_FOTOS[p.id] = r.data.foto; API.idb.set('mkfoto-' + p.id, r.data.foto); if (V.mkp === p.id) pintarMkPub(); }
+      });
+    });
+  }
+  return p.mini || '';
+}
+// Publicaciones que se subieron antes de las minis: se baja su foto una vez y se le hace su mini.
+function mkMinisFaltantes() {
+  sb.from('mk_pubs').select('id,foto').is('mini', null).not('foto', 'is', null).then(function (r) {
+    (r.data || []).forEach(function (x) {
+      MK_FOTOS[x.id] = x.foto; API.idb.set('mkfoto-' + x.id, x.foto);
+      mkHacerMini(x.foto, function (m) { var p = mkPubDe(x.id); if (p) p.mini = m; mkGuardarLocalPubs(); sb.from('mk_pubs').update({ mini:m }).eq('id', x.id).then(function () {}); if (V.tab === 'market') pintar(); });
+    });
+  });
+}
 var MK = { chats: leerLocal('vps-mk') || [], pubs: leerLocal('vps-mk-pubs') || [], cargado:false, cargando:false, filtro:'abierto', sec:'chats' };
 var MK_CHECKS = [
   ['perfil', 'Perfil normal', 'Su perfil de Facebook se ve normal'],
@@ -2653,10 +2721,10 @@ function mkHace(iso) {
 }
 function mkCargar() {
   if (MK.cargando) return; MK.cargando = true;
-  Promise.all([sb.from('mk_chats').select('*').order('actualizado', { ascending:false }), sb.from('mk_pubs').select('*').order('publicada', { ascending:false }).order('id', { ascending:false })]).then(function (r) {
+  Promise.all([sb.from('mk_chats').select('*').order('actualizado', { ascending:false }), sb.from('mk_pubs').select(MK_COLS).order('publicada', { ascending:false }).order('id', { ascending:false })]).then(function (r) {
     MK.cargando = false;
     if (r[0].error || r[1].error) { toast('Marketplace: ' + (r[0].error || r[1].error).message, false); return; }
-    MK.chats = r[0].data || []; MK.pubs = r[1].data || []; MK.cargado = true; guardarLocal('vps-mk', MK.chats); guardarLocal('vps-mk-pubs', MK.pubs);
+    MK.chats = r[0].data || []; MK.pubs = r[1].data || []; MK.cargado = true; guardarLocal('vps-mk', MK.chats); mkGuardarLocalPubs(); mkMinisFaltantes();
     if (V.tab === 'market') pintarMarket();
   });
 }
@@ -2668,8 +2736,8 @@ function mkGuardar(c, cambios) {
   sb.from('mk_chats').update(cambios).eq('id', c.id).then(function (r) { if (r.error) toast('No se guardó: ' + r.error.message, false); });
 }
 function mkFoto(c) {
-  var pb = c.pub_id ? mkPubDe(c.pub_id) : null, f = pb && pb.foto ? pb.foto : fotoModelo(pb ? pb.modelo : c.publicacion);
-  return '<div class="mk-foto">' + (f ? '<img src="' + f + '" alt=""' + (pb && pb.foto ? '' : ' class="prod"') + '>' : '<div class="ini">' + esc(String(c.nombre || '?').charAt(0).toUpperCase()) + '</div>') +
+  var pb = c.pub_id ? mkPubDe(c.pub_id) : null, f = mkMini(pb) || fotoModelo(pb ? pb.modelo : c.publicacion);
+  return '<div class="mk-foto">' + (f ? '<img src="' + f + '" alt=""' + (mkMini(pb) ? '' : ' class="prod"') + '>' : '<div class="ini">' + esc(String(c.nombre || '?').charAt(0).toUpperCase()) + '</div>') +
     (c.estado === 'abierto' ? '<i class="punto" style="background:' + mkRiesgo(c).color + '"></i>' : '') + '</div>';
 }
 // Hora como en Marketplace: hoy "6:23 pm", ayer, o la fecha
@@ -2917,7 +2985,7 @@ function pintarPubs() {
     if (p.estado === 'activa' && idsBor.indexOf(p.id) >= 0) tag = '<span class="tag" style="color:var(--rojo)">Menos vistas</span>';
     else if (p.estado === 'activa' && s.edad >= 7 && s.edad <= 10) tag = '<span class="tag" style="color:var(--ambar)">Renovar</span>';
     else if (p.estado === 'activa' && s.edad <= 1) tag = '<span class="tag">Recién publicado</span>';
-    return '<button class="mk-celda' + (p.estado === 'borrada' ? ' borrada' : '') + '" onclick="abrirMkPub(' + p.id + ')"><div class="img">' + (p.foto ? '<img src="' + p.foto + '" alt="" loading="lazy">' : (fotoModelo(p.modelo) ? '<img src="' + fotoModelo(p.modelo) + '" alt="" style="object-fit:contain;background:#fff">' : '')) + tag + '</div>' +
+    return '<button class="mk-celda' + (p.estado === 'borrada' ? ' borrada' : '') + '" onclick="abrirMkPub(' + p.id + ')"><div class="img">' + (mkMini(p) ? '<img src="' + mkMini(p) + '" alt="" loading="lazy">' : (fotoModelo(p.modelo) ? '<img src="' + fotoModelo(p.modelo) + '" alt="" style="object-fit:contain;background:#fff">' : '')) + tag + '</div>' +
       '<div class="pr">' + (p.precio ? '$' + entero(p.precio) + ' · ' : '') + esc(p.titulo) + '</div><div class="vi">' + entero(s.total) + ' vistas · ' + (s.edad <= 0 ? 'hoy' : s.edad === 1 ? 'ayer' : 'hace ' + s.edad + ' d') + '</div></button>';
   }
   if (act.length) h += '<div class="mk-feed">' + act.map(celda).join('') + '</div>';
@@ -2944,7 +3012,7 @@ function pintarMkPub() {
   var chats = MK.chats.filter(function (c) { return c.pub_id === p.id; }).sort(function (a, b) { return new Date(b.actualizado) - new Date(a.actualizado); });
   var h = '<div class="mk-ver">';
   h += '<div class="mk-ver-cab"><button aria-label="Atrás" onclick="cerrarMkPub()">' + svg('atras') + '</button><b>Ver publicación</b><button aria-label="Más" onclick="mkMasPub()">' + icMk('mas') + '</button></div>';
-  h += '<div class="mk-ver-foto">' + (p.foto ? '<img src="' + p.foto + '" alt="">' : fotoModelo(p.modelo) ? '<img src="' + fotoModelo(p.modelo) + '" alt="" class="prod">' : '') + '</div>';
+  h += '<div class="mk-ver-foto">' + (mkMini(p) ? '<img src="' + mkFotoGrande(p) + '" alt="">' : fotoModelo(p.modelo) ? '<img src="' + fotoModelo(p.modelo) + '" alt="" class="prod">' : '') + '</div>';
   h += '<div class="mk-ver-tit">' + esc(p.titulo) + '</div><div class="mk-ver-sub">' + (p.precio ? '$' + entero(p.precio) + ' · ' : '') + (p.estado === 'activa' ? 'DISPONIBLE' : '<span style="color:var(--rojo)">BORRADA</span>') + ' · MEXICALI, BC</div>';
   if (p.estado === 'activa') h += '<button class="btn" onclick="mkHojaVistas()">Sumar vistas de hoy</button>';
   h += '<button class="btn sec" onclick="mkCopiarPub()">Copiar título y descripción</button>';
@@ -2989,7 +3057,8 @@ function mkMasPub() {
 }
 function mkGuardarPub(p, cambios) {
   Object.keys(cambios).forEach(function (k) { p[k] = cambios[k]; });
-  guardarLocal('vps-mk-pubs', MK.pubs);
+  if (cambios.foto) { MK_FOTOS[p.id] = cambios.foto; API.idb.set('mkfoto-' + p.id, cambios.foto); delete p.foto; }
+  mkGuardarLocalPubs();
   sb.from('mk_pubs').update(cambios).eq('id', p.id).then(function (r) { if (r.error) toast('No se guardó: ' + r.error.message, false); });
 }
 function mkSumarVistas() {
@@ -3012,7 +3081,7 @@ function mkBorrarPub() {
   abrirHoja('<h3>¿Eliminar "' + esc(p.titulo) + '" de la app?</h3><p class="tenue">Se pierden sus vistas. Si solo la quitaste de Marketplace, mejor toca "Ya la borré de Marketplace" para que cuente en lo que te pega más.</p><button class="btn" style="background:var(--rojo)" onclick="mkBorrarPubSi()">Sí, eliminar</button><button class="btn sec" onclick="cerrarHoja()">Cancelar</button>');
 }
 function mkBorrarPubSi() {
-  var id = V.mkp; cerrarHoja(); MK.pubs = MK.pubs.filter(function (p) { return p.id !== id; }); guardarLocal('vps-mk-pubs', MK.pubs); cerrarMkPub();
+  var id = V.mkp; cerrarHoja(); MK.pubs = MK.pubs.filter(function (p) { return p.id !== id; }); mkGuardarLocalPubs(); cerrarMkPub();
   sb.from('mk_pubs').delete().eq('id', id).then(function (r) { if (r.error) { toast('No se borró: ' + r.error.message, false); mkCargar(); } });
 }
 // Nueva publicación: la foto, el título, el precio y la descripción que subiste
@@ -3038,7 +3107,8 @@ function mkLeerFoto(inp) {
     var M = 720, k = Math.min(1, M / Math.max(img.width, img.height)), c = document.createElement('canvas');
     c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    MKP.foto = c.toDataURL('image/jpeg', 0.75); URL.revokeObjectURL(url); mkRepintarHojaPub();
+    MKP.foto = c.toDataURL('image/jpeg', 0.75); URL.revokeObjectURL(url);
+    mkHacerMini(MKP.foto, function (m) { MKP.mini = m; }); mkRepintarHojaPub();
   };
   img.onerror = function () { toast('No se pudo abrir la foto', false); };
   img.src = url;
@@ -3048,18 +3118,21 @@ function abrirNuevaPub() {
   MKP = { titulo:'', precio:'', descripcion:'', foto:null, hora:h >= 12 && h < 17 ? '2 p.m.' : h >= 17 ? '8 p.m.' : 'Otra hora', modelo:'' };
   hojaMkPub();
 }
-function editarMkPub() { var p = mkPubDe(V.mkp); MKP = { edita:p.id, titulo:p.titulo, precio:p.precio || '', descripcion:p.descripcion || '', foto:p.foto, hora:p.hora, modelo:p.modelo || '' }; hojaMkPub(); }
+function editarMkPub() { var p = mkPubDe(V.mkp); MKP = { edita:p.id, titulo:p.titulo, precio:p.precio || '', descripcion:p.descripcion || '', foto:mkFotoGrande(p), hora:p.hora, modelo:p.modelo || '' }; MKP.fotoAntes = MKP.foto; hojaMkPub(); }
 function mkGuardarPubNueva() {
   var t = String(MKP.titulo || '').trim(); if (!t) { toast('Falta el título', false); return; }
   var o = { titulo:t, precio:Math.round(Number(MKP.precio)) || null, descripcion:String(MKP.descripcion || '').trim() || null, foto:MKP.foto || null, hora:MKP.hora || null, modelo:MKP.modelo || mkModeloDe(t) };
+  if (MKP.foto && MKP.foto !== MKP.fotoAntes) o.mini = MKP.mini || null;
+  if (MKP.edita && MKP.foto === MKP.fotoAntes) delete o.foto;   // la foto no cambió: no se vuelve a subir
   cerrarHoja();
   if (MKP.edita) { mkGuardarPub(mkPubDe(MKP.edita), o); pintarMkPub(); return; }
   var tmp = Object.assign({ id:-Date.now(), publicada:API.hoyIso(), vistas:{}, estado:'activa', borrada:null, creado:new Date().toISOString() }, o);
   MK.pubs.unshift(tmp); pintarMarket(); toast('Publicación agregada');
-  sb.from('mk_pubs').insert(o).select().single().then(function (r) {
+  sb.from('mk_pubs').insert(o).select('id,publicada').single().then(function (r) {
     if (r.error) { toast('No se guardó: ' + r.error.message, false); MK.pubs = MK.pubs.filter(function (p) { return p !== tmp; }); pintar(); return; }
     var viejo = tmp.id; tmp.id = r.data.id; tmp.publicada = r.data.publicada; if (V.mkp === viejo) V.mkp = tmp.id;
-    guardarLocal('vps-mk-pubs', MK.pubs);
+    if (tmp.foto) { MK_FOTOS[tmp.id] = tmp.foto; API.idb.set('mkfoto-' + tmp.id, tmp.foto); }
+    mkGuardarLocalPubs();
     if (Object.keys(tmp.vistas).length || tmp.estado !== 'activa') sb.from('mk_pubs').update({ vistas:tmp.vistas, estado:tmp.estado, borrada:tmp.borrada }).eq('id', tmp.id).then(function () {});
     if (V.tab === 'market') pintarMarket();
   });
@@ -3072,7 +3145,7 @@ function hojaMkChat(titulo, boton) {
   abrirHoja('<h3>' + titulo + '</h3>' +
     '<div class="campo"><label for="mk-nom">Nombre de Facebook</label><input class="entrada" id="mk-nom" autocomplete="off" value="' + esc(MKN.nombre) + '" placeholder="Como sale en Marketplace"></div>' +
     (MK.pubs.some(function (p) { return p.estado === 'activa'; }) ? '<div class="campo"><span class="lbl">¿De qué publicación te habló?</span><div class="mk-pubs-chat">' + MK.pubs.filter(function (p) { return p.estado === 'activa' || p.id === MKN.pub_id; }).map(function (p) {
-      return '<button class="' + (MKN.pub_id === p.id ? 'sel' : '') + '" onclick="mkPubChat(' + p.id + ')">' + (p.foto ? '<img src="' + p.foto + '" alt="">' : fotoModelo(p.modelo) ? '<img src="' + fotoModelo(p.modelo) + '" alt="" style="object-fit:contain;background:#fff">' : '<div class="sinf"></div>') + '<span>' + esc(p.titulo) + '</span></button>';
+      return '<button class="' + (MKN.pub_id === p.id ? 'sel' : '') + '" onclick="mkPubChat(' + p.id + ')">' + (mkMini(p) ? '<img src="' + mkMini(p) + '" alt="">' : fotoModelo(p.modelo) ? '<img src="' + fotoModelo(p.modelo) + '" alt="" style="object-fit:contain;background:#fff">' : '<div class="sinf"></div>') + '<span>' + esc(p.titulo) + '</span></button>';
     }).join('') + '</div></div><div class="campo"><span class="lbl">O solo el modelo</span>' : '<div class="campo"><span class="lbl">¿De qué publicación te habló?</span>') + fotosHtml(mods, MKN.pub_id ? null : MKN.publicacion, 'mkPub') + '</div>' +
     '<div class="campo"><label for="mk-otra">U otra publicación</label><input class="entrada" id="mk-otra" value="' + esc(!MKN.pub_id && mods.indexOf(MKN.publicacion) < 0 ? MKN.publicacion || '' : '') + '" placeholder="Ej. Combo 2 piezas" oninput="MKN.publicacion=this.value;MKN.pub_id=null"></div>' +
     '<div style="margin-top:20px"><button class="btn" onclick="mkGuardarNuevo()">' + boton + '</button></div>');
@@ -3129,7 +3202,8 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
   // Se enseña al instante la foto más nueva (la que trae la página o la guardada en el celular) y se actualiza por detrás.
   var guardado = leerLocal('vps-panel');
   sb.auth.getSession().then(function (r) {
-    if (!r.data || !r.data.session) { $('cargando').style.display = 'none'; $('login').style.display = 'flex'; return; }
+    var sinSenal = (r.error && API.esDeRed(r.error)) || navigator.onLine === false;
+    if ((!r.data || !r.data.session) && !(sinSenal && guardado)) { $('cargando').style.display = 'none'; $('login').style.display = 'flex'; return; }
     if (guardado) recibir(guardado);
     refrescar(false);
   });
