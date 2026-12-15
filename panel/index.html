@@ -1122,9 +1122,9 @@ function corteHtml(d) {
   h += '<div class="suave" style="font-size:14px;margin-bottom:4px">' + m.n + (m.n === 1 ? ' venta hoy' : ' ventas hoy') + '</div>';
   // 11 dic: orden que él pidió
   h += '<div class="linea-dinero"><span>💵 Efectivo</span><span class="num">' + dinero(m.efe) + '</span></div>';
+  if (m.fio) h += '<div class="linea-dinero"><span>🤝 Fió (no trae ese dinero)</span><span class="num">' + dinero(m.fio) + '</span></div>';
   h += '<div class="linea-dinero"><span>🏦 Transferencias</span><span class="num">' + dinero(m.tra) + '</span></div>';
   h += '<div class="linea-dinero"><span><b>Total cobrado</b></span><span class="num">' + dinero(m.total) + '</span></div>';
-  if (m.fio) h += '<div class="linea-dinero"><span>🤝 Fió (no trae ese dinero)</span><span class="num">' + dinero(m.fio) + '</span></div>';
   h += '<div class="linea-dinero"><span>Comisiones' + (m.pendCom ? ' <span class="falta">⚠️ ' + m.pendCom + (m.pendCom > 1 ? ' sin comisión' : ' sin comisión') + '</span>' : '') + '</span><span class="num">− ' + dinero(m.com) + '</span></div>';
   h += '<div class="linea-dinero" style="align-items:center"><span>⛽ Gasolina</span><span class="gas-rep"><input class="entrada num" id="gr-in" inputmode="numeric" placeholder="$0" value="' + (m.gas || '') + '">' +
        '<button class="chip" id="gr-b" onclick="guardarGasRep(' + d + ',\'' + q + '\')">Guardar</button></span></div>';
