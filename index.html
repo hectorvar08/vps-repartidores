@@ -193,6 +193,21 @@
     <button class="atras" onclick="ir('p-precio')">‹ Atrás</button>
     <h1>¿Cómo pagó?</h1>
     <div id="pagos" class="rejilla uno"></div>
+    <!-- 15 dic: al tocar Fiado sale aquí abajo si pagó algo o quedó a deber todo -->
+    <div id="caja-fiado" style="display:none;margin-top:16px">
+      <div class="suave" id="fiado-total"></div>
+      <div class="rejilla uno" style="margin-top:8px">
+        <button class="op" id="fiado-algo" onclick="fiadoAlgo(true)">💵 Me pagó algo</button>
+        <button class="op" id="fiado-todo" onclick="fiadoAlgo(false)">🤝 Me lo quedó a deber todo</button>
+      </div>
+      <div id="fiado-montos" style="display:none">
+        <div class="dos">
+          <div><label>💵 Me pagó en efectivo</label><input id="fefe-input" type="number" inputmode="numeric" placeholder="$" oninput="completarFiado('fefe')"></div>
+          <div><label>🤝 Me quedó a deber</label><input id="fdebe-input" type="number" inputmode="numeric" placeholder="$" oninput="completarFiado('fdebe')"></div>
+        </div>
+      </div>
+      <button class="btn" onclick="seguirFiado()">Continuar</button>
+    </div>
   </div>
 
   <div id="p-mixto" class="pantalla">
@@ -204,24 +219,6 @@
       <div><label>🏦 Transferencia</label><input id="tra-input" type="number" inputmode="numeric" placeholder="$" oninput="completar('tra')"></div>
     </div>
     <button class="btn" onclick="seguirMixto()">Continuar</button>
-  </div>
-
-  <!-- 15 dic: fiado. Pagó algo en efectivo o quedó a deber todo. -->
-  <div id="p-fiado" class="pantalla">
-    <button class="atras" onclick="ir('p-pago')">‹ Atrás</button>
-    <h1>🤝 Fiado</h1>
-    <div class="suave" id="fiado-total"></div>
-    <div class="rejilla uno">
-      <button class="op" id="fiado-algo" onclick="fiadoAlgo(true)">💵 Me pagó algo</button>
-      <button class="op" id="fiado-todo" onclick="fiadoAlgo(false)">🤝 Me lo quedó a deber todo</button>
-    </div>
-    <div id="fiado-montos" style="display:none">
-      <div class="dos">
-        <div><label>💵 Me pagó en efectivo</label><input id="fefe-input" type="number" inputmode="numeric" placeholder="$" oninput="completarFiado('fefe')"></div>
-        <div><label>🤝 Me quedó a deber</label><input id="fdebe-input" type="number" inputmode="numeric" placeholder="$" oninput="completarFiado('fdebe')"></div>
-      </div>
-    </div>
-    <button class="btn" onclick="seguirFiado()">Continuar</button>
   </div>
 
   <div id="p-origen" class="pantalla">
@@ -713,20 +710,24 @@
     $('pagos').innerHTML = CAT.pagos.map(function (p, i) {
       return '<button class="op" onclick="escogerPago(' + i + ')">' + esc(nombrePago(p)) + '</button>';
     }).join('');
+    $('caja-fiado').style.display = 'none';
     ir('p-pago');
   }
   function escogerPago(i) {
     var v = S.venta; v.pago = CAT.pagos[i]; v.efectivo = v.transferencia = '';
+    if (v.pago !== CAT.fiado) { $('caja-fiado').style.display = 'none'; document.querySelectorAll('#pagos .op').forEach(function (b) { b.classList.remove('sel'); }); }
     if (v.pago === CAT.mixto) {
       $('mixto-total').textContent = 'Total de la venta: ' + dinero(v.precio);
       $('efe-input').value = ''; $('tra-input').value = '';
       ir('p-mixto'); $('efe-input').focus();
     } else if (v.pago === CAT.fiado) {
       v.fiadoAlgo = null;
+      document.querySelectorAll('#pagos .op').forEach(function (b, k) { b.classList.toggle('sel', k === i); });
       $('fiado-total').textContent = 'Total de la venta: ' + dinero(v.precio);
       $('fiado-algo').classList.remove('sel'); $('fiado-todo').classList.remove('sel');
       $('fiado-montos').style.display = 'none'; $('fefe-input').value = ''; $('fdebe-input').value = '';
-      ir('p-fiado');
+      $('caja-fiado').style.display = 'block';
+      $('caja-fiado').scrollIntoView({ behavior:'smooth', block:'nearest' });
     } else pedirOrigen('p-pago');
   }
   // Fiado: "me pagó algo" pide cuánto en efectivo y cuánto quedó a deber (se completan solos, como en "las dos")
@@ -744,12 +745,12 @@
   function seguirFiado() {
     var v = S.venta;
     if (v.fiadoAlgo === null || v.fiadoAlgo === undefined) { aviso('Escoge si te pagó algo o te quedó a deber todo', false); return; }
-    if (!v.fiadoAlgo) { v.efectivo = 0; v.transferencia = 0; pedirOrigen('p-fiado'); return; }
+    if (!v.fiadoAlgo) { v.efectivo = 0; v.transferencia = 0; pedirOrigen('p-pago'); return; }
     var e = Math.round(Number($('fefe-input').value)), d = Math.round(Number($('fdebe-input').value));
     if ($('fefe-input').value === '' || $('fdebe-input').value === '' || !(e > 0) || !(d > 0) || e + d !== v.precio) {
       aviso('Lo que pagó + lo que debe tiene que dar ' + dinero(v.precio), false); return;
     }
-    v.efectivo = e; v.transferencia = 0; pedirOrigen('p-fiado');
+    v.efectivo = e; v.transferencia = 0; pedirOrigen('p-pago');
   }
   function completar(cual) {
     var t = S.venta.precio, a = $(cual + '-input'), b = $(cual === 'efe' ? 'tra-input' : 'efe-input');
