@@ -1,7 +1,7 @@
 // VPS Admin: guarda la app en el cel para que abra aunque no haya señal (14 dic).
 // Los datos los guarda la app aparte (IndexedDB) y solo baja lo que cambió.
 // Al cambiar algo de la app, sube el número de VERSION para que los celulares bajen lo nuevo.
-var VERSION = 'vps-panel-21';
+var VERSION = 'vps-panel-22';
 var SUPA = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
 var ARCHIVOS = ['./', 'index.html', 'api.js?v=11', 'manifest.json', '../menu/menu.js?v=3', SUPA];
 
