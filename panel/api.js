@@ -2,7 +2,15 @@
 // (la misma forma que el viejo cargar()), así las pantallas no cambian.
 var SB_URL = 'https://phwdjcwpmzjbbvtguplr.supabase.co';
 var SB_KEY = 'sb_publishable_Grtt9GDtvbze35adJmvzUA_2jJo9HJs';
-var sb = window.SB_FAKE || supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+// 14 dic: cada pedido a la base espera máximo 12 s; si no contesta se toma como "sin señal".
+function fetchConTiempo(url, op) {
+  var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, 12000);
+  op = Object.assign({}, op || {});
+  if (op.signal) op.signal.addEventListener('abort', function () { ctl.abort(); });
+  op.signal = ctl.signal;
+  return fetch(url, op).finally(function () { clearTimeout(t); });
+}
+var sb = window.SB_FAKE || supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true }, global: { fetch: fetchConTiempo } });
 
 var API = (function () {
   var DIAS_S = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
@@ -10,6 +18,9 @@ var API = (function () {
   var MES_C = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   var MIXTO = 'Efectivo y transferencia';
   var CACHE = null;   // última lectura cruda (para calcular cosas en las funciones que escriben)
+  // 14 dic: sin señal. RELOJ = hora en que se anotó (al subir algo que se anotó sin señal, se respeta su hora y su día).
+  var RELOJ = null, LOCAL_MODO = false, TMP = null, TMP_USAR = null, REALES = null, SIN_CARGAR = false, ESCRIBIO = false, SIN_RED_HASTA = 0;
+  function ahora() { return RELOJ || Date.now(); }
 
   // ---------- utilidades ----------
   function pad(n) { return ('0' + n).slice(-2); }
@@ -20,7 +31,7 @@ var API = (function () {
   // Fecha de hoy en Mexicali (el día cambia a las 5 a.m.)
   function hoyIso() {
     var p = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Tijuana', year: 'numeric', month: '2-digit', day: '2-digit' })
-      .format(new Date(Date.now() - 5 * 3600000));
+      .format(new Date(ahora() - 5 * 3600000));
     return p;   // yyyy-mm-dd
   }
   function partes(iso) { return { y: +iso.slice(0, 4), m: +iso.slice(5, 7), d: +iso.slice(8, 10) }; }
@@ -48,34 +59,96 @@ var API = (function () {
   function fechaDia(d) { var M = mesActual(); return isoDe(M.y, M.m, Number(d)); }
   function etiqueta(iso, cero) { var p = partes(iso); return DIAS_S[diaSemana(iso)] + ' ' + (cero ? pad(p.d) : p.d); }
   function horaDe(iso) {   // hora para lo que se anota en un día que no es hoy: mediodía de ese día
-    return iso === hoyIso() ? new Date().toISOString() : new Date(iso + 'T12:00:00-08:00').toISOString();
+    return iso === hoyIso() ? new Date(ahora()).toISOString() : new Date(iso + 'T12:00:00-08:00').toISOString();
   }
 
   // ---------- lectura ----------
+  // 14 dic: lo que ya se bajó se queda guardado en el cel. Cada vez solo se pregunta qué tablas cambiaron
+  // (tabla "cambios") y se baja solo eso; de ventas, movimientos y maletas solo las filas nuevas o editadas.
+  var porHora = function (q) { return q.order('hora').order('id'); };
+  var TABLAS = [
+    ['modelos', 'modelos', function (q) { return q.order('orden').order('id'); }],
+    ['sabores', 'sabores', function (q) { return q.order('orden').order('id'); }],
+    ['stock', 'stock', null, 'siempre'],
+    ['ventas', 'ventas', porHora, 'nuevas'],
+    ['mayoreo', 'mayoreo', porHora],
+    ['mayItems', 'mayoreo_items', function (q) { return q.order('id'); }],
+    ['reps', 'ventas_repartidor', porHora],
+    ['perdidas', 'perdidas', porHora],
+    ['movs', 'movimientos', porHora, 'nuevas'],
+    ['garantias', 'garantias', porHora],
+    ['dias', 'dias', function (q) { return q.order('dia'); }],
+    ['ajustes', 'ajustes', null],
+    ['repartidores', 'repartidores', function (q) { return q.order('orden').order('id'); }],
+    ['clientes', 'clientes', null],
+    ['progreso', 'progreso', function (q) { return q.order('fecha').order('id'); }],
+    ['malMovs', 'maleta_movs', porHora, 'nuevas']
+  ];
+  var CLAVE_DE = {}; TABLAS.forEach(function (t) { CLAVE_DE[t[1]] = t[0]; });
+  var CON_HORA = { ventas: 1, mayoreo: 1, ventas_repartidor: 1, perdidas: 1, movimientos: 1, garantias: 1, maleta_movs: 1 };
+  var LOCAL = null;   // { v, t: {clave: filas}, cam: {tabla: n}, hasta: {clave: actualizado}, borr, completo, sinc }
+  var IDB = (function () {
+    var dbp = null;
+    function db() {
+      if (!dbp) dbp = new Promise(function (ok, no) {
+        var r = indexedDB.open('vps-panel', 1);
+        r.onupgradeneeded = function () { r.result.createObjectStore('kv'); };
+        r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); };
+      });
+      return dbp;
+    }
+    return {
+      get: function (k) { return db().then(function (d) { return new Promise(function (ok) { var q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = function () { ok(q.result || null); }; q.onerror = function () { ok(null); }; }); }).catch(function () { return null; }); },
+      set: function (k, v) { return db().then(function (d) { return new Promise(function (ok) { var t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = function () { ok(); }; t.onerror = function () { ok(); }; }); }).catch(function () {}); }
+    };
+  })();
+  function ordenar(filas) {
+    return filas.sort(function (a, b) { var x = String(a.hora || ''), y = String(b.hora || ''); return x < y ? -1 : x > y ? 1 : (Math.abs(a.id) || 0) - (Math.abs(b.id) || 0); });
+  }
+  function maxAct(filas) { var m = ''; filas.forEach(function (f) { if (f.actualizado && f.actualizado > m) m = f.actualizado; }); return m; }
   async function leerTodo() {
-    var M = mesActual();
-    var enMes = function (q) { return q.gte('dia', M.ini).lte('dia', M.fin); };
-    var r = await Promise.all([
-      todo('modelos', function (q) { return q.order('orden').order('id'); }),
-      todo('sabores', function (q) { return q.order('orden').order('id'); }),
-      todo('stock'),
-      todo('ventas', function (q) { return q.order('hora').order('id'); }),
-      todo('mayoreo', function (q) { return q.order('hora').order('id'); }),
-      todo('mayoreo_items', function (q) { return q.order('id'); }),
-      todo('ventas_repartidor', function (q) { return enMes(q).order('hora').order('id'); }),
-      todo('perdidas', function (q) { return enMes(q).order('hora').order('id'); }),
-      todo('movimientos', function (q) { return q.order('hora').order('id'); }),
-      todo('garantias', function (q) { return q.order('hora').order('id'); }),
-      todo('dias', function (q) { return q.order('dia'); }),
-      todo('ajustes'),
-      todo('repartidores', function (q) { return q.order('orden').order('id'); }),
-      todo('clientes'),
-      todo('progreso', function (q) { return q.order('fecha').order('id'); }),
-      todo('maleta_movs', function (q) { return q.order('hora').order('id'); }).catch(function () { return []; })
-    ]);
-    var aj = {}; r[11].forEach(function (a) { aj[a.clave] = a.valor; });
-    return { M: M, modelos: r[0], sabores: r[1], stock: r[2], ventas: r[3].filter(function (v) { return !v.deshecha; }), mayoreo: r[4], mayItems: r[5],
-             reps: r[6], perdidas: r[7], movs: r[8], garantias: r[9], dias: r[10], aj: aj, repartidores: r[12], clientes: r[13], progreso: r[14], malMovs: r[15] };
+    var L = LOCAL || (LOCAL = await IDB.get('datos'));
+    var cam = null;
+    var rc = await sb.from('cambios').select('tabla,n');
+    if (rc.error) { if (esDeRed(rc.error)) err(rc.error); } else { cam = {}; rc.data.forEach(function (x) { cam[x.tabla] = Number(x.n); }); }
+    var completo = !L || L.v !== 2 || L.completo !== hoyIso() || !cam;
+    var nuevo = { v: 2, t: {}, cam: cam || {}, hasta: {}, borr: completo ? 0 : L.borr, completo: hoyIso(), sinc: new Date().toISOString() };
+    var cambio = completo || TABLAS.some(function (d) { return d[3] !== 'siempre' && cam[d[1]] !== L.cam[d[1]]; });
+    var conNuevas = false, pedidos = TABLAS.map(function (d) {
+      var k = d[0], tabla = d[1], viejo = !completo && L.t[k];
+      if (viejo && (d[3] === 'siempre' ? !cambio : cam[tabla] === L.cam[tabla])) { nuevo.hasta[k] = L.hasta[k]; return Promise.resolve(viejo); }
+      if (viejo && d[3] === 'nuevas' && L.hasta[k]) {
+        conNuevas = true;
+        var desde = new Date(Date.parse(L.hasta[k]) - 120000).toISOString();   // 2 min de colchón
+        return todo(tabla, function (q) { return porHora(q.gt('actualizado', desde)); }).then(function (filas) {
+          var porId = {}; viejo.forEach(function (f) { porId[f.id] = f; }); filas.forEach(function (f) { porId[f.id] = f; });
+          var out = Object.keys(porId).map(function (i) { return porId[i]; });
+          nuevo.hasta[k] = maxAct(filas) > L.hasta[k] ? maxAct(filas) : L.hasta[k];
+          return ordenar(out);
+        });
+      }
+      return todo(tabla, d[2]).then(function (filas) { if (d[3] === 'nuevas') nuevo.hasta[k] = maxAct(filas); return filas; });
+    });
+    if (completo) pedidos.push(sb.from('borrados').select('id').order('id', { ascending: false }).limit(1).then(function (r) { nuevo.borr = r.error || !r.data.length ? 0 : r.data[0].id; }));
+    else if (conNuevas) pedidos.push(sb.from('borrados').select('id,tabla,fila').gt('id', L.borr || 0).order('id').then(function (r) { err(r.error); return r.data; }));
+    var res = await Promise.all(pedidos);
+    TABLAS.forEach(function (d, i) { nuevo.t[d[0]] = res[i]; });
+    if (!completo && conNuevas) {
+      var bs = res[TABLAS.length] || [];
+      bs.forEach(function (b) { var k = CLAVE_DE[b.tabla]; if (k && nuevo.t[k]) nuevo.t[k] = nuevo.t[k].filter(function (f) { return f.id !== b.fila; }); });
+      if (bs.length) nuevo.borr = bs[bs.length - 1].id;
+    }
+    LOCAL = nuevo; IDB.set('datos', nuevo);
+    return deLocal(nuevo);
+  }
+  // Arma lo que usan las pantallas a partir de lo guardado (copia, para poder anotar sin señal encima).
+  function deLocal(L) {
+    var M = mesActual(), t = JSON.parse(JSON.stringify(L.t));
+    var enMes = function (f) { return f.dia >= M.ini && f.dia <= M.fin; };
+    var aj = {}; t.ajustes.forEach(function (a) { aj[a.clave] = a.valor; });
+    return { M: M, modelos: t.modelos, sabores: t.sabores, stock: t.stock, ventas: t.ventas, mayoreo: t.mayoreo, mayItems: t.mayItems,
+             reps: t.reps.filter(enMes), perdidas: t.perdidas.filter(enMes), movs: t.movs, garantias: t.garantias, dias: t.dias, aj: aj,
+             repartidores: t.repartidores, clientes: t.clientes, progreso: t.progreso, malMovs: t.malMovs, sinc: L.sinc };
   }
 
   function armar(R) {
@@ -93,6 +166,7 @@ var API = (function () {
     });
 
     // ----- Ventas del mes, por día -----
+    R.ventas = R.ventas.filter(function (v) { return !v.deshecha; });
     var ventasMes = R.ventas.filter(function (v) { return v.dia >= M.ini && v.dia <= M.fin; });
     var diasInfo = {}; R.dias.forEach(function (x) { diasInfo[x.dia] = x; });
     var ventas = [];
@@ -324,7 +398,8 @@ var API = (function () {
       stock: { modelos: modelos, hayConteo: R.sabores.some(function (s) { return s.conteo !== null; }), metaStock: escObj, restockDisp: restockDisp, piezas: piezasTot, valor: valorTot },
       perdidas: perdidas, repartidores: repartidores, mayoreo: mayoreo,
       clientes: { lista: lista, origen: origen, mejor: mejor && mejor.ventas ? mejor.origen : '' },
-      config: config, garantias: garantias, progreso: progreso, maletas: maletas, hora: new Date().toISOString()
+      config: config, garantias: garantias, progreso: progreso, maletas: maletas, hora: R.sinc || new Date().toISOString(),
+      cola: { n: COLA.length, fallos: FALLOS.slice(), sinRed: !hayRed() }
     };
   }
 
@@ -367,16 +442,58 @@ var API = (function () {
     });
   }
 
-  async function cargar() { CACHE = await leerTodo(); return armar(CACHE); }
+  async function cargar() {
+    if (LOCAL_MODO || SIN_CARGAR) return armar(CACHE);   // sin señal: se arma con lo guardado + lo anotado
+    CACHE = await leerTodo(); await aplicarCola(); return armar(CACHE);
+  }
 
   // ---------- escritura ----------
-  async function ins(t, o) { var r = await sb.from(t).insert(o).select(); err(r.error); return r.data; }
-  async function upd(t, o, campo, val) { var r = await sb.from(t).update(o).eq(campo, val); err(r.error); }
-  async function del(t, campo, val) { var r = await sb.from(t).delete().eq(campo, val); err(r.error); }
-  async function upsertDia(iso, cambios) {
+  // Con señal va a la base. Sin señal (LOCAL_MODO) el mismo cambio se hace en lo guardado en el cel y se sube después.
+  function filasDe(t) { var k = CLAVE_DE[t]; return k && CACHE[k] ? CACHE[k] : null; }
+  function idTemporal() { return TMP_USAR && TMP_USAR.length ? TMP_USAR.shift() : -(Date.now() * 100 + Math.floor(Math.random() * 100)); }
+  function ponerHora(t, o) { if (RELOJ && CON_HORA[t] && !o.hora) o.hora = new Date(RELOJ).toISOString(); return o; }
+  async function ins(t, o) {
+    var lista = (Array.isArray(o) ? o : [o]).map(function (x) { return ponerHora(t, Object.assign({}, x)); });
+    if (LOCAL_MODO) {
+      var filas = filasDe(t);
+      var hechas = lista.map(function (x) {
+        var f = Object.assign({ id: idTemporal(), hora: new Date(ahora()).toISOString(), _sinSubir: true }, x);
+        if (t === 'ventas') f.ganancia = (Number(f.precio) || 0) - (Number(f.costo) || 0) - (Number(f.comision) || 0);
+        TMP.push(f.id); if (filas) filas.push(f);
+        return f;
+      });
+      return hechas;
+    }
+    var r = await sb.from(t).insert(Array.isArray(o) ? lista : lista[0]).select(); err(r.error); ESCRIBIO = true;
+    if (REALES) (r.data || []).forEach(function (f) { REALES.push(f.id); });
+    return r.data;
+  }
+  async function upd(t, o, campo, val) {
+    if (LOCAL_MODO) {
+      (filasDe(t) || []).forEach(function (f) {
+        if (f[campo] === val) { Object.assign(f, o); if (t === 'ventas') f.ganancia = (Number(f.precio) || 0) - (Number(f.costo) || 0) - (Number(f.comision) || 0); }
+      });
+      return;
+    }
+    var r = await sb.from(t).update(o).eq(campo, val); err(r.error); ESCRIBIO = true;
+  }
+  async function del(t, campo, val) {
+    if (LOCAL_MODO) { var k = CLAVE_DE[t]; if (k && CACHE[k]) CACHE[k] = CACHE[k].filter(function (f) { return f[campo] !== val; }); return; }
+    var r = await sb.from(t).delete().eq(campo, val); err(r.error); ESCRIBIO = true;
+  }
+  async function filaDia(iso) {
+    if (LOCAL_MODO) return CACHE.dias.filter(function (x) { return x.dia === iso; })[0] || {};
     var r = await sb.from('dias').select('*').eq('dia', iso); err(r.error);
-    var o = Object.assign({ dia: iso }, (r.data || [])[0] || {}, cambios);
-    var w = await sb.from('dias').upsert(o); err(w.error);
+    return (r.data || [])[0] || {};
+  }
+  async function upsertDia(iso, cambios) {
+    var o = Object.assign({ dia: iso }, await filaDia(iso), cambios);
+    if (LOCAL_MODO) {
+      var f = CACHE.dias.filter(function (x) { return x.dia === iso; })[0];
+      if (f) Object.assign(f, o); else { CACHE.dias.push(o); CACHE.dias.sort(function (a, b) { return a.dia < b.dia ? -1 : 1; }); }
+      return;
+    }
+    var w = await sb.from('dias').upsert(o); err(w.error); ESCRIBIO = true;
   }
   function limpiarVenta(v) {
     var o = { modelo: txt(v.modelo), sabor: txt(v.sabor), precio: redondo(v.precio),
@@ -443,8 +560,7 @@ var API = (function () {
     guardarGasRep: async function (d, quien, valor) {
       var x = valor === '' || valor === null ? 0 : redondo(valor);
       if (!(x >= 0)) throw new Error('La gasolina no está bien.');
-      var iso = fechaDia(d), r = await sb.from('dias').select('*').eq('dia', iso); err(r.error);
-      var fila = (r.data || [])[0] || {}, gr = Object.assign({}, fila.gas_rep || {}), antes = Number(gr[quien]) || 0;
+      var iso = fechaDia(d), fila = await filaDia(iso), gr = Object.assign({}, fila.gas_rep || {}), antes = Number(gr[quien]) || 0;
       if (x) gr[quien] = x; else delete gr[quien];
       var total = (Number(fila.gasolina) || 0) - antes + x;
       await upsertDia(iso, { gas_rep: gr, gasolina: total || (fila.gasolina === null || fila.gasolina === undefined ? null : 0) }); return cargar();
@@ -503,7 +619,7 @@ var API = (function () {
     garantiaRepuesta: async function (fila, modelo, sabor, mRep, sRep) {
       var g = pendiente(fila, modelo, sabor);
       if (!mRep || !sRep) throw new Error('Falta qué pieza te dio el proveedor.');
-      await upd('garantias', { estado: 'Repuesta', fecha_rep: new Date().toISOString(), rep_con: mRep + ' · ' + sRep }, 'id', g.id);
+      await upd('garantias', { estado: 'Repuesta', fecha_rep: new Date(ahora()).toISOString(), rep_con: mRep + ' · ' + sRep }, 'id', g.id);
       await ins('movimientos', { dia: hoyIso(), tipo: 'Entrada', modelo: mRep, sabor: sRep, piezas: 1, costo: 0, notas: 'Garantía repuesta por el proveedor (' + modelo + ' ' + sabor + ')' });
       return cargar();
     },
@@ -522,10 +638,10 @@ var API = (function () {
     },
     // Conteo físico: "tengo X piezas ahorita". Desde ese momento se suma y resta lo que pase.
     stockConteo: async function (cambios) {
-      var ahora = new Date().toISOString();
+      var ahoraIso = new Date(ahora()).toISOString();
       for (var i = 0; i < (cambios || []).length; i++) {
         var c = cambios[i], x = c.conteo === '' || c.conteo === null ? null : Math.max(0, redondo(c.conteo) || 0);
-        await upd('sabores', { conteo: x, conteo_en: x === null ? null : ahora }, 'id', Number(c.fila));
+        await upd('sabores', { conteo: x, conteo_en: x === null ? null : ahoraIso }, 'id', Number(c.fila));
       }
       return cargar();
     },
@@ -642,7 +758,10 @@ var API = (function () {
     (valores || []).slice(0, 5).forEach(function (x, i) { if (x !== '' && x !== null && x !== undefined && campos[i]) o[campos[i]] = Math.max(0, redondo(x) || 0); });
     return o;
   }
-  async function guardarAjuste(clave, valor) { var r = await sb.from('ajustes').upsert({ clave: clave, valor: valor }); err(r.error); }
+  async function guardarAjuste(clave, valor) {
+    if (LOCAL_MODO) { CACHE.aj[clave] = valor; return; }
+    var r = await sb.from('ajustes').upsert({ clave: clave, valor: valor }); err(r.error); ESCRIBIO = true;
+  }
   function pendiente(fila, modelo, sabor) {
     var g = CACHE.garantias.filter(function (x) { return x.id === Number(fila); })[0];
     if (!g || !mismo(g.modelo, modelo) || !mismo(g.sabor, sabor)) throw new Error('No encontré esa garantía. Actualiza.');
@@ -655,21 +774,131 @@ var API = (function () {
     if (!m) throw new Error('No encontré el modelo ' + modelo + '.');
     var ya = CACHE.sabores.filter(function (x) { return x.modelo_id === m.id && mismo(x.nombre, sabor); })[0];
     if (ya && ya.activo) { if (siYaEsta) return ya.nombre; throw new Error('Ese sabor ya está en ' + m.nombre + '.'); }
-    var n = Math.max(0, redondo(piezas) || 0), ahora = new Date().toISOString();
-    if (ya) await upd('sabores', { activo: true, conteo: n, conteo_en: ahora }, 'id', ya.id);
-    else { var nu = await ins('sabores', { modelo_id: m.id, nombre: sabor, conteo: n, conteo_en: ahora, orden: CACHE.sabores.length }); CACHE.sabores.push(nu[0]); }
+    var n = Math.max(0, redondo(piezas) || 0), ahoraIso = new Date(ahora()).toISOString();
+    if (ya) await upd('sabores', { activo: true, conteo: n, conteo_en: ahoraIso }, 'id', ya.id);
+    else { var nu = await ins('sabores', { modelo_id: m.id, nombre: sabor, conteo: n, conteo_en: ahoraIso, orden: CACHE.sabores.length }); CACHE.sabores.push(nu[0]); }
     return ya ? ya.nombre : sabor;
   }
 
-  // Igual que google.script.run: llamar(fn, args) → promesa con los datos completos ya actualizados
-  async function llamar(fn, args) {
-    if (!F[fn]) throw new Error('Falta la función ' + fn);
-    if (!window.SB_FAKE) {
-      var ses = await sb.auth.getSession();
-      if (!ses.data || !ses.data.session) { var l = document.getElementById('login'); if (l) l.style.display = 'flex'; throw new Error('Vuelve a entrar con tu correo.'); }
-    }
-    if (fn !== 'cargar' && !CACHE) CACHE = await leerTodo();
-    return F[fn].apply(null, args || []);
+  // ---------- sin señal: fila de cambios por subir (14 dic) ----------
+  // Lo que se puede anotar sin señal. Lo demás (conteos, renombrar, modelos, resurtido) pide señal.
+  var SIN_SENAL_OK = { ventaNueva: 1, ventaEditar: 1, ventaComision: 1, ventaBorrar: 1, cierreGuiado: 1, guardarGasolina: 1, guardarGasRep: 1,
+    guardarActividad: 1, perdidaNueva: 1, perdidaBorrar: 1, repartidorNueva: 1, repartidorBorrar: 1, mayoreoNuevo: 1, garantiaNueva: 1,
+    stockEntrada: 1, maletaMover: 1, maletaBorrarMov: 1, progresoAnotar: 1 };
+  function leerLS(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } }
+  function guardarLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  var COLA = leerLS('vps-cola', []), MAPA = leerLS('vps-cola-mapa', {}), FALLOS = leerLS('vps-cola-fallos', []);
+  function guardarCola() { guardarLS('vps-cola', COLA); guardarLS('vps-cola-mapa', COLA.length ? MAPA : {}); guardarLS('vps-cola-fallos', FALLOS); if (!COLA.length) MAPA = {}; }
+  function esDeRed(e) {
+    var m = String((e && (e.message || e.name)) || e || '');
+    return /failed to fetch|load failed|networkerror|network request failed|abort|internet|timed? ?out|fetch/i.test(m) && !/permission|policy|violat/i.test(m);
   }
-  return { llamar: llamar, hoyIso: hoyIso, _armar: armar, _leer: leerTodo };
+  function hayRed() { return navigator.onLine !== false && Date.now() > SIN_RED_HASTA; }
+  function sinRed() { SIN_RED_HASTA = Date.now() + 30000; }
+  // Cambia los números temporales (de lo anotado sin señal) por los de verdad ya subidos.
+  function conIds(x) {
+    if (typeof x === 'number' && x < 0 && MAPA[x] !== undefined) return MAPA[x];
+    if (typeof x === 'string' && /^-\d+$/.test(x) && MAPA[x] !== undefined) return String(MAPA[x]);
+    if (Array.isArray(x)) return x.map(conIds);
+    if (x && typeof x === 'object') { var o = {}; Object.keys(x).forEach(function (k) { o[k] = conIds(x[k]); }); return o; }
+    return x;
+  }
+  // Pone encima de lo bajado de la base lo que sigue sin subir (para verlo igual aunque se cierre la app).
+  async function aplicarCola() {
+    for (var i = 0; i < COLA.length; i++) {
+      var it = COLA[i];
+      LOCAL_MODO = true; RELOJ = it.ts; TMP = []; TMP_USAR = (it.tmp || []).slice();
+      try { await F[it.fn].apply(null, JSON.parse(JSON.stringify(conIds(it.args)))); } catch (e) {}
+      finally { LOCAL_MODO = false; RELOJ = null; TMP_USAR = null; }
+    }
+  }
+  async function aCola(fn, args) {
+    var copia = JSON.parse(JSON.stringify(args)), ts = Date.now();
+    LOCAL_MODO = true; RELOJ = ts; TMP = [];
+    var d;
+    try { d = await F[fn].apply(null, args); }
+    finally { LOCAL_MODO = false; RELOJ = null; }
+    COLA.push({ fn: fn, args: copia, ts: ts, tmp: TMP }); guardarCola();
+    d.cola = { n: COLA.length, fallos: FALLOS.slice(), sinRed: !hayRed() };
+    return d;
+  }
+  var SUBIENDO = null;
+  function subirCola() {
+    if (!SUBIENDO) SUBIENDO = (async function () {
+      while (COLA.length) {
+        var it = COLA[0];
+        RELOJ = it.ts; REALES = []; SIN_CARGAR = true; ESCRIBIO = false;
+        try { await F[it.fn].apply(null, conIds(it.args)); }
+        catch (e) {
+          if (esDeRed(e) && !ESCRIBIO) { sinRed(); throw e; }
+          FALLOS.push({ que: it.fn, cuando: it.ts, por: esDeRed(e) ? 'Se fue la señal a la mitad, revísalo' : String(e.message || e) });
+        }
+        finally { RELOJ = null; SIN_CARGAR = false; }
+        (it.tmp || []).forEach(function (t, i) { if (REALES[i] !== undefined) MAPA[t] = REALES[i]; });
+        REALES = null; COLA.shift(); guardarCola();
+      }
+    })().finally(function () { SUBIENDO = null; REALES = null; });
+    return SUBIENDO;
+  }
+  async function sesion() {
+    if (window.SB_FAKE) return;
+    var ses = await sb.auth.getSession();
+    if (ses.data && ses.data.session) return;
+    if (ses.error && esDeRed(ses.error)) { sinRed(); throw ses.error; }
+    var l = document.getElementById('login'); if (l) l.style.display = 'flex';
+    throw new Error('Vuelve a entrar con tu correo.');
+  }
+  async function inicial() {
+    if (CACHE) return;
+    if (!LOCAL) LOCAL = await IDB.get('datos');
+    if (LOCAL && LOCAL.v === 2) { CACHE = deLocal(LOCAL); await aplicarCola(); }
+  }
+  function soloLocal() {
+    if (!CACHE) throw new Error('Sin señal. La primera vez necesitas internet para abrir la app.');
+    var d = armar(CACHE); return d;
+  }
+
+  // Igual que google.script.run: llamar(fn, args) → promesa con los datos completos ya actualizados
+  // Una cosa a la vez (lo anotado sin señal y lo que se sube no se pueden mezclar).
+  var CADENA = Promise.resolve();
+  function enOrden(tarea) { var p = CADENA.then(tarea); CADENA = p.catch(function () {}); return p; }
+  function llamar(fn, args) { return enOrden(function () { return llamarSolo(fn, args); }); }
+  async function llamarSolo(fn, args) {
+    if (!F[fn]) throw new Error('Falta la función ' + fn);
+    args = args || [];
+    await inicial();
+    if (fn === 'cargar') {
+      if (!hayRed()) return soloLocal();
+      try {
+        await sesion();
+        if (COLA.length) await subirCola();
+        return await cargar();
+      } catch (e) {
+        if (!esDeRed(e)) throw e;
+        sinRed(); return soloLocal();
+      }
+    }
+    if (!hayRed() || COLA.length) {
+      if (!SIN_SENAL_OK[fn]) throw new Error(hayRed() ? 'Espera a que se suba lo que anotaste sin señal.' : 'esto necesita señal. Hazlo cuando tengas datos.');
+      if (!CACHE) throw new Error('Sin señal. La primera vez necesitas internet.');
+      var d = await aCola(fn, args);
+      if (hayRed()) enOrden(function () { return subirCola(); }).catch(function () {});
+      return d;
+    }
+    try { await sesion(); } catch (e) { if (esDeRed(e) && SIN_SENAL_OK[fn] && CACHE) return aCola(fn, args); throw e; }
+    if (!CACHE) CACHE = await leerTodo();
+    ESCRIBIO = false;
+    try { return await F[fn].apply(null, args); }
+    catch (e) {
+      if (!esDeRed(e)) throw e;
+      sinRed();
+      if (!ESCRIBIO && SIN_SENAL_OK[fn]) return aCola(fn, args);   // no llegó nada a la base: se guarda para subirlo después
+      if (ESCRIBIO) return soloLocal();                              // ya se guardó; solo no se pudo bajar lo nuevo
+      throw e;
+    }
+  }
+  function quitarFallos() { FALLOS = []; guardarCola(); }
+  function volvioRed() { SIN_RED_HASTA = 0; }
+  function estadoCola() { return { n: COLA.length, fallos: FALLOS.slice(), sinRed: !hayRed() }; }
+  return { llamar: llamar, hoyIso: hoyIso, _armar: armar, _leer: leerTodo, esDeRed: esDeRed, estadoCola: estadoCola, quitarFallos: quitarFallos, volvioRed: volvioRed, idb: IDB };
 })();
