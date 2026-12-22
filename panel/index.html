@@ -136,6 +136,36 @@
   .cal-dia.hoy .cal-anillo .fondo { stroke:rgba(255,255,255,.35); }
   .cal-dia.fut { border-color:rgba(30,33,50,.22); }
   .cal-dia.fut small, .cal-dia.fut b { color:var(--tenue); }
+  /* 21 dic: corte de cada repartidor en el día, y ✅ / punto rojo en el calendario */
+  .cal-dia { position:relative; }
+  .cal-marca { position:absolute; top:-9px; right:-7px; font-style:normal; font-size:12px; line-height:16px; width:16px; text-align:center; }
+  .cal-marca.debe { width:13px; height:13px; top:-5px; right:-4px; border-radius:50%; background:#E5252D; border:2px solid #fff; }
+  .cortes { margin:4px 0 12px; padding:14px 16px 4px; }
+  .cortes h2 { margin:0 0 4px; font-size:24px; line-height:1.2; color:var(--texto); }
+  .cd-rep { border-top:1px solid var(--linea); }
+  .cd-cab { display:grid; grid-template-columns:40px 1fr auto auto; gap:12px; align-items:center; width:100%; min-height:64px; padding:10px 0; text-align:left; }
+  .cd-cab svg { width:16px; height:16px; stroke:var(--tenue); margin-left:-4px; transition:transform .2s; }
+  .abierto > .cd-cab svg { transform:rotate(90deg); }
+  .cd-ava { width:40px; height:40px; border-radius:50%; display:grid; place-items:center; color:#fff; font-weight:800; font-size:14px; }
+  .cd-cab small, .cd-tira small { display:block; color:var(--suave); font-size:13px; font-weight:500; }
+  .cd-nom b { display:block; font-size:16px; line-height:1.3; }
+  .cd-da { text-align:right; }
+  .cd-da .num { font-size:20px; line-height:1.25; }
+  .cd-punto { display:inline-block; width:9px; height:9px; border-radius:50%; background:#E5252D; margin-right:6px; }
+  .cd-det { padding-bottom:16px; }
+  .cd-det .btn { margin-top:10px; }
+  .cd-pie { display:flex; align-items:center; justify-content:space-between; min-height:44px; margin-top:8px; font-weight:700; }
+  .cd-pie button { min-height:44px; padding:0 6px; color:var(--suave); font-weight:600; font-size:14px; }
+  .hoja .cd-rep { border-top:0; }
+  .hoja .cd-cab { grid-template-columns:40px 1fr auto; }
+  .cd-deben { padding:4px 16px; }
+  .cd-dia { display:flex; align-items:center; gap:8px; width:100%; min-height:48px; text-align:left; border-top:1px solid var(--linea); font-size:15px; }
+  .cd-dia span { flex:1; }
+  .cd-dia svg, .cd-tira svg { width:16px; height:16px; stroke:var(--tenue); flex:none; }
+  .cd-tira { display:flex; align-items:center; gap:10px; width:100%; margin-top:8px; padding:12px 14px; text-align:left; }
+  .cd-tira .cd-punto { margin:0; flex:none; }
+  .cd-tira span { flex:1; min-width:0; }
+  .cd-tira > .num { font-size:20px; }
   .zoom-capa { position:fixed; inset:0; z-index:30; overflow:hidden; background:var(--noche); will-change:transform, opacity; pointer-events:none; }
   #v-ventas { will-change:auto; }
   .atras-cal { width:38px; height:38px; border-radius:50%; display:grid; place-content:center; background:var(--capa); box-shadow:var(--sombra); flex:none; }
@@ -595,7 +625,7 @@
   .login form { width:100%; max-width:360px; display:flex; flex-direction:column; gap:10px; margin-top:8px; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="api.js?v=13"></script>
+<script src="api.js?v=14"></script>
 <script src="cofre.js?v=1"></script>
 <script src="../menu/menu.js?v=3"></script>
 <script>MenuVPS.base = '../menu/';</script>
@@ -703,7 +733,7 @@ function pintarRed() {
   document.querySelectorAll('.red-txt').forEach(function (x) { x.className = 'red-txt' + (e ? ' ' + e.cls : ''); x.textContent = e ? ' · ' + e.t : ''; });
 }
 var QUE_ES = { ventaNueva:'Venta', ventaEditar:'Cambio a una venta', ventaComision:'Comisión', ventaBorrar:'Venta borrada', cierreGuiado:'Cierre del día',
-  guardarGasolina:'Gasolina', guardarGasRep:'Gasolina de repartidor', guardarActividad:'Actividad', perdidaNueva:'Venta perdida', perdidaBorrar:'Venta perdida borrada',
+  guardarGasolina:'Gasolina', guardarGasRep:'Gasolina de repartidor', guardarCorte:'Corte cobrado', guardarActividad:'Actividad', perdidaNueva:'Venta perdida', perdidaBorrar:'Venta perdida borrada',
   repartidorNueva:'Venta a repartidor', repartidorBorrar:'Venta a repartidor borrada', mayoreoNuevo:'Mayoreo', garantiaNueva:'Garantía', stockEntrada:'Entrada o salida de stock',
   maletaMover:'Maleta', maletaBorrarMov:'Movimiento de maleta borrado', progresoAnotar:'Progreso' };
 function verRed() {
@@ -1090,28 +1120,7 @@ function elegirCorte(q) {
   var c = COLORES[q] || 'var(--texto)'; e.style.background = c; e.style.setProperty('--c', c);
   e.innerHTML = '<h2 class="elegante">Corte del repartidor</h2>' + corteHtml(D.hoy);
 }
-function corteDia(d, quien) {
-  var r = { n:0, efe:0, tra:0, sinDesglose:0, com:0, pendCom:0, fio:0, tuyas:0, nTuyas:0 };
-  diaVentas(d).ventas.forEach(function (v) {
-    if (v.quien !== quien) return;
-    var monto = Number(v.precio) || 0;
-    r.n++;
-    if (v.pago === 'Efectivo') r.efe += monto;
-    else if (v.pago === 'Transferencia') r.tra += monto;
-    else if (v.pago === D.config.fiado) { r.efe += Number(v.efectivo) || 0; r.fio += monto - (Number(v.efectivo) || 0); }   // 15 dic
-    else if (v.pago === D.config.mixto && v.efectivo !== null && v.efectivo !== undefined && v.transferencia !== null && v.transferencia !== undefined) { r.efe += Number(v.efectivo); r.tra += Number(v.transferencia); }
-    else r.sinDesglose += monto;
-    if (v.comision !== null && v.comision !== undefined) r.com += v.comision; else r.pendCom++;
-  });
-  // Fiados que este repartidor cobró hoy
-  (D.cobrosFiado || []).forEach(function (c) { if (c.d === d && c.quien === quien) { if (c.pago === 'Efectivo') r.efe += c.monto; else r.tra += c.monto; } });
-  // 15 dic: ventas suyas (a sus clientes): te guarda el precio por pieza
-  D.repartidores.forEach(function (x) { if (x.dia === etiqueta(d) && x.repartidor === quien) { r.tuyas += x.precio || 0; r.nTuyas++; } });
-  r.total = r.efe + r.tra + r.sinDesglose;
-  var gr = (D.dias[d - 1] || {}).gasRep || {}; r.gas = Number(gr[quien]) || 0;
-  r.entrega = r.efe + r.tuyas - r.com - r.gas;
-  return r;
-}
+function corteDia(d, quien) { return API.corte(corteX(isoDia(d)), quien); }
 function guardarGasRep(d, q) {
   var b = $('gr-b'); b.disabled = true; b.textContent = '…';
   servidor('guardarGasRep', [d, q, $('gr-in').value], function () { toast('Gasolina guardada'); }, function () { b.disabled = false; b.textContent = 'Guardar'; });
@@ -1136,6 +1145,100 @@ function corteHtml(d) {
   if (m.entrega >= 0) h += '<div class="queda"><span style="font-size:15px;font-weight:700">Te entrega</span><b>' + dinero(m.entrega) + '</b></div>';
   else h += '<div class="queda debes"><span style="font-size:15px;font-weight:700">Tú le pagas</span><b>' + dinero(-m.entrega) + '</b></div>';
   return h;
+}
+
+// ===================== CORTE DE CADA DÍA (21 dic) =====================
+// Al abrir un día del calendario: lo que te tiene que dar cada repartidor; al tocarlo se abre su cuenta. "Ya me lo dio" lo marca cobrado.
+function isoDia(d) { return D.progreso.mesHoja + '-' + ('0' + d).slice(-2); }
+// Los datos de un día para sacar cortes: del mes en pantalla, o de un mes pasado si quedó algo sin cobrar
+function corteX(iso) {
+  if (iso.slice(0, 7) !== D.progreso.mesHoja) return (D.cortesPasados || []).filter(function (x) { return x.iso === iso; })[0] || null;
+  var d = Number(iso.slice(8)), c = D.dias[d - 1] || {}, et = etiqueta(d);
+  return { iso:iso, etiqueta:diaVentas(d).etiqueta || et, ventas:diaVentas(d).ventas, cobros:(D.cobrosFiado || []).filter(function (y) { return y.d === d; }),
+           suyas:D.repartidores.filter(function (y) { return y.dia === et; }), gasRep:c.gasRep || {}, cobrado:c.cobrado || {} };
+}
+function corteQuienes(x) {
+  var pos = function (q) { var i = CORTE_QUIENES.indexOf(q); return i < 0 ? 99 : i; };
+  return API.corteQuienes(x).sort(function (a, b) { return pos(a) - pos(b); });
+}
+// 'debe' = falta que te paguen, 'ok' = ya te pagaron todos, '' = ese día no hubo cortes
+function corteEstado(x) {
+  var qs = corteQuienes(x);
+  return !qs.length ? '' : qs.some(function (q) { return API.corte(x, q).debe; }) ? 'debe' : 'ok';
+}
+function corteAva(q) { return '<span class="cd-ava" style="background:' + (COLORES[q] || 'var(--tenue)') + '">' + esc(q.slice(0, 2)) + '</span>'; }
+// Un renglón por repartidor; al tocarlo se abre la cuenta completa. En la hoja de Pendientes sale siempre abierta (fijo).
+function corteBloque(x, q, fijo) {
+  var m = API.corte(x, q), k = x.iso + '|' + q, ab = fijo || V.corteAb === k, lin = function (t, n) { return '<div class="linea-dinero"><span>' + t + '</span><span class="num">' + n + '</span></div>'; };
+  var ok = m.entrega < 0 ? 'Pagado ✅' : 'Cobrado ✅', cab = corteAva(q) + '<span class="cd-nom"><b>' + esc(q) + '</b><small>' + m.n + (m.n === 1 ? ' venta' : ' ventas') + '</small></span>' +
+    '<span class="cd-da"><b class="num">' + dinero(Math.abs(m.entrega)) + '</b><small>' + (m.debe ? '<i class="cd-punto"></i>Pendiente' : ok) + '</small></span>';
+  var h = '<div class="cd-rep' + (ab ? ' abierto' : '') + '" data-corte="' + esc(k) + '"' + (fijo ? ' data-fijo="1"' : '') + '>' +
+    (fijo ? '<div class="cd-cab">' + cab + '</div>' : '<button class="cd-cab" aria-expanded="' + ab + '" onclick="corteAbrir(this)">' + cab + svg('flecha') + '</button>');
+  if (!ab) return h + '</div>';
+  h += '<div class="cd-det">' + lin('Efectivo', dinero(m.efe)) + (m.fio ? lin('Fió (no trae ese dinero)', dinero(m.fio)) : '') + lin('Transferencias', dinero(m.tra)) + lin('<b>Total cobrado</b>', dinero(m.total)) +
+       (m.nTuyas ? lin('Ventas suyas (' + m.nTuyas + ') · te guarda', '+ ' + dinero(m.tuyas)) : '') +
+       lin('Su comisión' + (m.pendCom ? ' <span class="falta">⚠️ ' + m.pendCom + ' sin comisión</span>' : ''), '− ' + dinero(m.com)) +
+       '<div class="linea-dinero" style="align-items:center"><span>Gasolina</span><span class="gas-rep"><input class="entrada num" inputmode="numeric" placeholder="$0" aria-label="Gasolina de ' + esc(q) + '" value="' + (m.gas || '') + '"><button class="chip" onclick="corteGas(this)">Guardar</button></span></div>';
+  if (m.sinDesglose) h += '<div class="falta" style="margin:4px 0">⚠️ ' + dinero(m.sinDesglose) + ' en pagos mixtos sin desglose</div>';
+  h += '<div class="queda' + (m.entrega < 0 ? ' debes' : '') + '"><span style="font-size:15px;font-weight:700">' + (m.entrega < 0 ? 'Tú le pagas' : 'Te entrega') + '</span><b>' + dinero(Math.abs(m.entrega)) + '</b></div>';
+  // Solo pasa si entra otra venta de ese día cuando ya estaba cobrado
+  if (m.debe && m.dio !== null) h += lin('Ya te dio', '− ' + dinero(m.dio)) + lin('<b>Te falta cobrarle</b>', dinero(m.debe));
+  h += m.debe ? '<button class="btn" onclick="corteMarcar(this, true)">' + (m.entrega < 0 ? 'Ya le pagué' : 'Ya me lo dio') + '</button>'
+              : '<div class="cd-pie"><span>' + ok + '</span><button onclick="corteMarcar(this, false)">Deshacer</button></div>';
+  return h + '</div></div>';
+}
+function cortesDiaHtml(d) {
+  var x = corteX(isoDia(d)), qs = corteQuienes(x);
+  return qs.length ? '<div class="hoy-card cortes"><h2 class="elegante">Corte del día</h2>' + qs.map(function (q) { return corteBloque(x, q); }).join('') + '</div>' : '';
+}
+function corteDeBoton(b) { var k = b.closest('[data-corte]').dataset.corte; return { iso:k.slice(0, 10), q:k.slice(11), k:k }; }
+function pintarCortes() {
+  document.querySelectorAll('[data-corte]').forEach(function (e) { var c = corteDeBoton(e), x = corteX(c.iso); if (x) e.outerHTML = corteBloque(x, c.q, !!e.dataset.fijo); });
+}
+function corteMarcar(b, dio) {
+  var c = corteDeBoton(b), x = corteX(c.iso); if (!x) return;
+  var m = API.corte(x, c.q), dia = c.iso.slice(0, 7) === D.progreso.mesHoja ? D.dias[Number(c.iso.slice(8)) - 1] : x, val = {};
+  val[c.q] = dio ? { m:Math.round(m.entrega) } : false;
+  dia.cobrado = Object.assign({}, dia.cobrado, val);
+  if (V.tab === 'pendientes') pintar();
+  pintarCortes();
+  enFondo('guardarCorte', [c.iso, c.q, dio ? m.entrega : null]);
+}
+function corteAbrir(b) { var c = corteDeBoton(b); V.corteAb = V.corteAb === c.k ? null : c.k; pintarCortes(); }
+function corteGas(b) {
+  var c = corteDeBoton(b), v = b.parentNode.querySelector('input').value; b.disabled = true; b.textContent = '…';
+  servidor('guardarGasRep', [c.iso, c.q, v], function () { pintarCortes(); toast('Gasolina guardada'); }, function () { b.disabled = false; b.textContent = 'Guardar'; });
+}
+// ----- En Pendientes: cuánto te deben en total y de cuántos días -----
+function cortesDeben() {
+  var o = [], ve = function (x) { corteQuienes(x).forEach(function (q) { var m = API.corte(x, q); if (m.debe) o.push({ iso:x.iso, etiqueta:x.etiqueta, q:q, debe:m.debe }); }); };
+  (D.cortesPasados || []).forEach(ve);
+  for (var d = 1; d <= D.hoy; d++) ve(corteX(isoDia(d)));
+  return o;
+}
+function debenSuma(l) { return l.reduce(function (s, y) { return s + y.debe; }, 0); }
+function debenDias(l) { var u = {}; l.forEach(function (y) { u[y.iso] = 1; }); var n = Object.keys(u).length; return n + (n === 1 ? ' día' : ' días'); }
+function debenPorQuien(o) {
+  var qs = []; o.forEach(function (y) { if (qs.indexOf(y.q) < 0) qs.push(y.q); });
+  return qs.map(function (q) { var l = o.filter(function (y) { return y.q === q; }); return { q:q, l:l, debe:debenSuma(l) }; }).sort(function (a, b) { return b.debe - a.debe; });
+}
+function cortesDebenHtml() {
+  var o = cortesDeben(); if (!o.length) return '';
+  return '<h2 style="margin-top:0">Te deben los repartidores</h2><div class="caja fila"><div class="num" style="font-size:30px;font-weight:700">' + dinero(debenSuma(o)) + '</div><div class="suave">de ' + debenDias(o) + '</div></div>' +
+    debenPorQuien(o).map(function (r) {
+      var ab = V.debeAb === r.q;
+      return '<div class="caja cd-deben' + (ab ? ' abierto' : '') + '"><button class="cd-cab" aria-expanded="' + ab + '" onclick="V.debeAb=' + (ab ? 'null' : '\'' + esc(r.q) + '\'') + ';pintarPendientes()">' + corteAva(r.q) + '<span class="cd-nom"><b>' + esc(r.q) + '</b><small>' + debenDias(r.l) + '</small></span><span class="cd-da"><b class="num">' + dinero(r.debe) + '</b></span>' + svg('flecha') + '</button>' +
+        (ab ? r.l.map(function (y) { return '<button class="cd-dia" onclick="abrirCorte(\'' + y.iso + '\',\'' + esc(r.q) + '\')"><span>' + esc(y.etiqueta) + (y.iso === isoDia(D.hoy) ? ' (hoy)' : '') + '</span><b class="num">' + dinero(y.debe) + '</b>' + svg('flecha') + '</button>'; }).join('') : '') + '</div>';
+    }).join('') + '<div style="height:26px"></div>';
+}
+// Arriba del calendario: el total que falta cobrar. Lleva a Pendientes.
+function cortesTiraHtml() {
+  var o = cortesDeben(); if (!o.length) return '';
+  return '<button class="caja cd-tira" onclick="irTab(\'pendientes\')"><i class="cd-punto"></i><span><b>Te falta cobrar</b><small>' + debenPorQuien(o).map(function (r) { return esc(r.q) + ' ' + dinero(r.debe); }).join(' · ') + '</small></span><b class="num">' + dinero(debenSuma(o)) + '</b>' + svg('flecha') + '</button>';
+}
+function abrirCorte(iso, q) {
+  var x = corteX(iso); if (!x) return;
+  abrirHoja('<h3>' + esc(x.etiqueta) + '</h3>' + corteBloque(x, q, true) + '<button class="btn sec" style="margin-top:14px" onclick="cerrarHoja()">Listo</button>');
 }
 
 // ===================== MI DINERO =====================
@@ -1305,7 +1408,7 @@ function diaHtml(d) {
     var k = corto(x.etiqueta);
     h += '<button class="chip-dia' + (x.d === d ? ' sel' : '') + (x.d === D.hoy ? ' hoy' : '') + (x.ventas ? ' con' : '') + '" id="chip-' + x.d + '" onclick="V.diaSel=' + x.d + ';pintarVentas()"><small>' + esc(k.d) + '</small><b>' + esc(k.n) + '</b><span class="marca-ventas"></span></button>';
   });
-  h += '</div>';
+  h += '</div>' + cortesDiaHtml(d);
   var com = dv.ventas.reduce(function (s, v) { return s + (v.comision || 0); }, 0);
   h += '<div class="resumen-dia cuatro"><div><small>Ventas</small><b>' + (c.ventas || 0) + '</b></div><div><small>Ganancia</small><b>' + dinero(c.ganancia) + '</b></div><div><small>Gasolina</small><b>' + dinero(c.gasolina || 0) + '</b></div><div><small>Comisiones</small><b>' + dinero(com) + '</b></div></div>';
   if (c.desglose && /mayoreo = /.test(c.desglose) && !/\+ 0 mayoreo/.test(c.desglose)) h += '<div class="tenue" style="margin-top:8px">' + esc(c.desglose) + '</div>';
@@ -1326,12 +1429,14 @@ function diaHtml(d) {
 }
 
 // ===== Calendario del mes (11 dic): toca un día y se acerca (zoom) a sus ventas =====
+function calMarca(e) { return e === 'ok' ? '<i class="cal-marca" role="img" aria-label="Cortes cobrados">✅</i>' : e === 'debe' ? '<i class="cal-marca debe" role="img" aria-label="Falta cobrar un corte"></i>' : ''; }
 function calHtml() {
   var t = { v:0, g:0, gas:0, r:0 };
   D.dias.forEach(function (c) { t.v += c.ventas; t.g += c.ganancia; t.gas += c.gasolina || 0; t.r += c.restock; });
   var h = cabeza('Ventas', esc(D.mes));
   h += '<div class="resumen-dia"><div><small>Ventas</small><b>' + entero(t.v) + '</b></div><div><small>Ganancia</small><b>' + dinero(t.g) + '</b></div><div><small>Neto</small><b>' + dinero(t.g - t.gas) + '</b></div></div>';
   h += '<div class="resumen-dia" style="margin-top:8px;grid-template-columns:repeat(2,1fr)"><div><small>Gasolina</small><b>' + dinero(t.gas) + '</b></div><div><small>Restock</small><b>' + dinero(t.r) + '</b></div></div>';
+  h += cortesTiraHtml();
   // Calendario (11 dic): 4 filas de 6 y la última con el resto (7 en meses de 31), todos del mismo tamaño
   var metaV = metaDia(0) || 15, n = D.dias.length, RA = 11, CA = 2 * Math.PI * RA;
   var mes = D.mes.replace(/\s*\d+$/, ''), anio = (D.mes.match(/\d+$/) || [''])[0];
@@ -1346,7 +1451,7 @@ function calHtml() {
     var anillo = fut ? '<span class="cal-anillo"></span>' : '<span class="cal-anillo"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="' + RA + '" fill="none" stroke-width="2.6" class="fondo"/>' +
       '<circle cx="14" cy="14" r="' + RA + '" fill="none" stroke-width="2.6" stroke-linecap="round" stroke="' + (hoy ? '#fff' : colorMeta(p)) + '" stroke-dasharray="' + CA + '" stroke-dashoffset="' + (CA * (1 - p)) + '" transform="rotate(-90 14 14)"/></svg><em>' + c.ventas + '</em></span>';
     h += '<button class="cal-dia' + (hoy ? ' hoy' : '') + (fut ? ' fut' : '') + '" id="cal-' + c.d + '"' + (col ? ' style="' + col + '"' : '') + (fut ? ' disabled' : ' onclick="abrirDiaCal(' + c.d + ')"') + '>' +
-         '<small>' + esc(k.d) + '</small><b>' + c.d + '</b>' + anillo + '</button>';
+         '<small>' + esc(k.d) + '</small><b>' + c.d + '</b>' + anillo + (fut ? '' : calMarca(corteEstado(corteX(isoDia(c.d))))) + '</button>';
   });
   h += '</div></div>';
   return h;
@@ -1436,10 +1541,11 @@ function cerrarDiaCal(desde) {
 function pintarPendientes() {
   // 11 dic: aquí se pasaron Pendientes, Actividad de hoy y Progreso del periodo (antes estaban en Hoy)
   var h = cabeza('Pendientes', esc(etiqueta(D.hoy)) + ' · lo que tienes por hacer');
-  var a = avisos();
+  var a = avisos(), deben = cortesDebenHtml();
+  h += deben;
   h += a.length ? a.map(function (x) {
     return '<button class="aviso-item" onclick="' + x.fn + '"><span class="punto" style="background:' + x.color + '"></span><span class="txt">' + x.txt + '</span>' + svg('flecha') + '</button>';
-  }).join('') : '<div class="caja vacio">Todo al día. Nada pendiente.</div>';
+  }).join('') : deben ? '' : '<div class="caja vacio">Todo al día. Nada pendiente.</div>';
 
   h += fiadosHtml();
 
@@ -3437,7 +3543,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
   });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && D && !V.conteo && !V.malModo && !(V.maleta && V.malSec === 'menu') && Date.now() - new Date(D.hora).getTime() > 60000) refrescar(false); });
   // Cada minuto, mientras está abierta y sin un formulario ni un conteo abierto (si no, borraría lo que va escribiendo), trae lo nuevo (ventas de los repartidores).
-  setInterval(function () { if (!document.hidden && !PEND && !V.conteo && !V.malModo && !(V.maleta && V.malSec === 'menu') && !$('hoja').classList.contains('abierta')) refrescar(false); }, 60000);
+  setInterval(function () { var e = document.activeElement; if (e && e.closest('.gas-rep')) return; if (!document.hidden && !PEND && !V.conteo && !V.malModo && !(V.maleta && V.malSec === 'menu') && !$('hoja').classList.contains('abierta')) refrescar(false); }, 60000);
 })();
 </script>
 </body>

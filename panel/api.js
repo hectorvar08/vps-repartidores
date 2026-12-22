@@ -154,6 +154,43 @@ var API = (function () {
              repartidores: t.repartidores, clientes: t.clientes, progreso: t.progreso, malMovs: t.malMovs, cobros: t.cobros || [], sinc: L.sinc };
   }
 
+  // ---------- corte de un repartidor en un día (21 dic) ----------
+  // x = { iso, ventas, cobros (fiados que cobró), suyas (sus ventas propias), gasRep, cobrado }
+  // cobrado[quien] = { m: lo que dio, h: cuándo } | false (lo desmarcó) | sin dato. Antes de CORTES_DESDE, sin dato = ya pagado (así lo pidió él).
+  var CORTES_DESDE = '2026-12-20';
+  function corte(x, quien) {
+    var r = { n: 0, efe: 0, tra: 0, sinDesglose: 0, com: 0, pendCom: 0, fio: 0, tuyas: 0, nTuyas: 0 };
+    x.ventas.forEach(function (v) {
+      if (v.quien !== quien) return;
+      var monto = Number(v.precio) || 0;
+      r.n++;
+      if (v.pago === 'Efectivo') r.efe += monto;
+      else if (v.pago === 'Transferencia') r.tra += monto;
+      else if (v.pago === FIADO) { r.efe += Number(v.efectivo) || 0; r.fio += monto - (Number(v.efectivo) || 0); }
+      else if (v.pago === MIXTO && num(v.efectivo) !== null && num(v.transferencia) !== null) { r.efe += Number(v.efectivo); r.tra += Number(v.transferencia); }
+      else r.sinDesglose += monto;
+      if (num(v.comision) !== null) r.com += Number(v.comision); else r.pendCom++;
+    });
+    // Fiados que este repartidor cobró ese día
+    x.cobros.forEach(function (c) { if (c.quien === quien) { if (c.pago === 'Efectivo') r.efe += c.monto; else r.tra += c.monto; } });
+    // Ventas suyas (a sus clientes): te guarda el precio por pieza
+    x.suyas.forEach(function (y) { if (y.repartidor === quien) { r.tuyas += Number(y.precio) || 0; r.nTuyas++; } });
+    r.total = r.efe + r.tra + r.sinDesglose;
+    r.gas = Number((x.gasRep || {})[quien]) || 0;
+    r.entrega = r.efe + r.tuyas - r.com - r.gas;
+    var c = (x.cobrado || {})[quien];
+    r.dio = c ? num(c.m) : null;
+    // Si después de cobrarle entra otra venta de ese día, sale lo que falta
+    r.debe = c ? (r.dio === null ? 0 : Math.max(0, r.entrega - r.dio)) : c === undefined && x.iso < CORTES_DESDE ? 0 : r.entrega;
+    return r;
+  }
+  // Quiénes tienen corte ese día (tú no)
+  function corteQuienes(x) {
+    var o = [], pon = function (q) { if (q && q !== 'Héctor' && o.indexOf(q) < 0) o.push(q); };
+    x.ventas.forEach(function (v) { pon(v.quien); }); x.cobros.forEach(function (c) { pon(c.quien); }); x.suyas.forEach(function (y) { pon(y.repartidor); });
+    return o;
+  }
+
   function armar(R) {
     var M = R.M, A = R.aj, metas = A.metas || {}, neg = A.negocio || {};
     var porVenta = Number(neg.restock_por_venta) || 370, extraMay = Number(neg.extra_mayoreo_pieza) || 20;
@@ -221,7 +258,7 @@ var API = (function () {
       var iso2 = isoDe(M.y, M.m, d2), c = cierreDe(iso2), info = diasInfo[iso2] || {};
       var total = c.men + c.myn;
       var perd = R.perdidas.filter(function (x) { return x.dia === iso2; }).length;
-      dias.push({ d: d2, etiqueta: etiqueta(iso2, true), ventas: total, ganancia: c.gan, gasolina: num(info.gasolina), gasRep: info.gas_rep || {}, perdidas: perd,
+      dias.push({ d: d2, etiqueta: etiqueta(iso2, true), ventas: total, ganancia: c.gan, gasolina: num(info.gasolina), gasRep: info.gas_rep || {}, cobrado: info.cobrado || {}, perdidas: perd,
                   repartidores: c.reps, restock: total + c.reps ? c.restock : 0,
                   crecio: c.restock && costoProm ? Math.round((c.restock / costoProm - (c.men + c.mypz) - c.reps) * 10) / 10 : null,
                   desglose: total ? c.men + ' menudeo + ' + c.myn + ' mayoreo = ' + total + (c.mypz ? ' (' + c.mypz + ' piezas de mayoreo)' : '') : '' });
@@ -394,6 +431,19 @@ var API = (function () {
     fiados.forEach(function (f) { f.cobros.forEach(function (c) { if (c.dia >= M.ini && c.dia <= M.fin)
       cobrosMes.push({ id: c.id, d: partes(c.dia).d, monto: c.monto, pago: c.pago, quien: c.quien, cliente: f.cliente, que: f.modelo + ' · ' + f.sabor }); }); });
 
+    // ----- Cortes de meses pasados que no te han pagado (21 dic): salen en Pendientes -----
+    var pasados = {}, cortesPasados = [];
+    var enPasado = function (iso) {
+      if (iso >= M.ini) return null;
+      var info = diasInfo[iso] || {}, cob = info.cobrado || {};
+      if (iso < CORTES_DESDE && !Object.keys(cob).some(function (q) { return cob[q] === false; })) return null;
+      return pasados[iso] || (pasados[iso] = { iso: iso, etiqueta: etiqueta(iso) + ' de ' + MESES[partes(iso).m - 1], ventas: [], cobros: [], suyas: [], gasRep: info.gas_rep || {}, cobrado: cob });
+    };
+    R.ventas.forEach(function (v) { var x = enPasado(v.dia); if (x) x.ventas.push({ quien: v.quien || '', precio: num(v.precio), pago: v.pago || '', efectivo: num(v.efectivo), transferencia: num(v.transferencia), comision: num(v.comision) }); });
+    (R.cobros || []).forEach(function (c) { var x = enPasado(c.dia); if (x) x.cobros.push({ quien: c.quien || '', monto: Number(c.monto) || 0, pago: c.pago }); });
+    (R.repsTodas || []).forEach(function (y) { var x = enPasado(y.dia); if (x) x.suyas.push({ repartidor: y.repartidor, precio: num(y.precio) }); });
+    Object.keys(pasados).sort().forEach(function (iso) { var x = pasados[iso]; if (corteQuienes(x).some(function (q) { return corte(x, q).debe; })) cortesPasados.push(x); });
+
     // ----- Garantías -----
     var garantias = R.garantias.map(function (g) {
       return { fila: g.id, fecha: serial(g.dia || hoyIso()), dia: g.dia ? etiqueta(g.dia) : '', quien: g.quien || '', modelo: g.modelo || '', sabor: g.sabor || '', falla: g.falla || '',
@@ -417,7 +467,7 @@ var API = (function () {
       stock: { modelos: modelos, hayConteo: R.sabores.some(function (s) { return s.conteo !== null; }), metaStock: escObj, restockDisp: restockDisp, piezas: piezasTot, valor: valorTot },
       perdidas: perdidas, repartidores: repartidores, mayoreo: mayoreo,
       clientes: { lista: lista, origen: origen, mejor: mejor && mejor.ventas ? mejor.origen : '' },
-      config: config, fiados: fiados, cobrosFiado: cobrosMes, garantias: garantias, progreso: progreso, maletas: maletas, hora: R.sinc || new Date().toISOString(),
+      config: config, fiados: fiados, cobrosFiado: cobrosMes, cortesPasados: cortesPasados, garantias: garantias, progreso: progreso, maletas: maletas, hora: R.sinc || new Date().toISOString(),
       cola: { n: COLA.length, fallos: FALLOS.slice(), sinRed: !hayRed() }
     };
   }
@@ -585,13 +635,19 @@ var API = (function () {
       await upsertDia(fechaDia(d), { gasolina: x }); return cargar();
     },
     // 11 dic: gasolina de cada repartidor en su corte; también suma o resta en la gasolina del día
-    guardarGasRep: async function (d, quien, valor) {
+    guardarGasRep: async function (d, quien, valor) {   // d = día del mes o la fecha completa (cortes de meses pasados)
       var x = valor === '' || valor === null ? 0 : redondo(valor);
       if (!(x >= 0)) throw new Error('La gasolina no está bien.');
-      var iso = fechaDia(d), fila = await filaDia(iso), gr = Object.assign({}, fila.gas_rep || {}), antes = Number(gr[quien]) || 0;
+      var iso = /^\d{4}-/.test(d) ? d : fechaDia(d), fila = await filaDia(iso), gr = Object.assign({}, fila.gas_rep || {}), antes = Number(gr[quien]) || 0;
       if (x) gr[quien] = x; else delete gr[quien];
       var total = (Number(fila.gasolina) || 0) - antes + x;
       await upsertDia(iso, { gas_rep: gr, gasolina: total || (fila.gasolina === null || fila.gasolina === undefined ? null : 0) }); return cargar();
+    },
+    // 21 dic: el repartidor ya te dio su corte de ese día (monto = lo que dio). monto null = deshacer.
+    guardarCorte: async function (iso, quien, monto) {
+      var fila = await filaDia(iso), cob = Object.assign({}, fila.cobrado || {});
+      cob[quien] = monto === null ? false : { m: redondo(monto), h: new Date(ahora()).toISOString() };
+      await upsertDia(iso, { cobrado: cob }); return cargar();
     },
     guardarActividad: async function (d, valores) { await upsertDia(fechaDia(d), { actividad: actividadObj(valores) }); return cargar(); },
     guardarMeta: async function (celda, valor) {
@@ -827,7 +883,7 @@ var API = (function () {
 
   // ---------- sin señal: fila de cambios por subir (14 dic) ----------
   // Lo que se puede anotar sin señal. Lo demás (conteos, renombrar, modelos, resurtido) pide señal.
-  var SIN_SENAL_OK = { ventaNueva: 1, ventaEditar: 1, ventaComision: 1, ventaBorrar: 1, cierreGuiado: 1, guardarGasolina: 1, guardarGasRep: 1,
+  var SIN_SENAL_OK = { ventaNueva: 1, ventaEditar: 1, ventaComision: 1, ventaBorrar: 1, cierreGuiado: 1, guardarGasolina: 1, guardarGasRep: 1, guardarCorte: 1,
     guardarActividad: 1, perdidaNueva: 1, perdidaBorrar: 1, repartidorNueva: 1, repartidorBorrar: 1, mayoreoNuevo: 1, garantiaNueva: 1,
     stockEntrada: 1, maletaMover: 1, maletaBorrarMov: 1, progresoAnotar: 1 };
   function leerLS(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v === null ? d : v; } catch (e) { return d; } }
@@ -945,5 +1001,5 @@ var API = (function () {
   function quitarFallos() { FALLOS = []; guardarCola(); }
   function volvioRed() { SIN_RED_HASTA = 0; }
   function estadoCola() { return { n: COLA.length, fallos: FALLOS.slice(), sinRed: !hayRed() }; }
-  return { llamar: llamar, hoyIso: hoyIso, _armar: armar, _leer: leerTodo, esDeRed: esDeRed, estadoCola: estadoCola, quitarFallos: quitarFallos, volvioRed: volvioRed, idb: IDB };
+  return { llamar: llamar, hoyIso: hoyIso, corte: corte, corteQuienes: corteQuienes, _armar: armar, _leer: leerTodo, esDeRed: esDeRed, estadoCola: estadoCola, quitarFallos: quitarFallos, volvioRed: volvioRed, idb: IDB };
 })();
