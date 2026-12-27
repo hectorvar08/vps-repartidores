@@ -57,11 +57,11 @@
   var MenuVPS = {
     base: 'menu/',
     manifiesto: function () {
-      if (!MAN) MAN = fetch(MenuVPS.base + 'menu.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('No se pudo cargar el menú'); return r.json(); })
+      if (!MAN) MAN = fetch(MenuVPS.base + 'menu.json?v=4', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('No se pudo cargar el menú'); return r.json(); })
         .catch(function (e) { MAN = null; throw e; });
       return MAN;
     },
-    // estados: [{ m: modelo, s: sabor, r: true si va rayado }] (solo sabores que hay en algún lado).
+    // estados: [{ m: modelo, s: sabor, r: true si va rayado }] (solo sabores que hay en alguna maleta).
     // Regresa [{ modelo, blob (jpg), url, archivo }] en el orden de los menús. Modelos sin sabores, o con todos rayados, no salen.
     armar: function (estados) {
       var B = MenuVPS.base;
@@ -70,24 +70,43 @@
         estados.forEach(function (e) { raya[low(e.m) + '|' + low(e.s)] = !!e.r; });
         return Promise.all(man.models.map(function (m) {
           var vis = m.sabores.filter(function (f) { return (low(m.modelo) + '|' + low(f.sabor)) in raya; });
+          // Los sabores nuevos del inventario se muestran aun antes de tener su renglón de Canva.
+          estados.forEach(function (e) {
+            if (low(e.m) === low(m.modelo) && low(e.s) && !vis.some(function (f) { return low(f.sabor) === low(e.s); }))
+              vis.push({ sabor:e.s });
+          });
           if (!vis.length) return null;
           // 11 dic: si TODOS sus sabores van rayados (el repartidor no trae nada de ese modelo), el menú no sale.
           if (vis.every(function (f) { return raya[low(m.modelo) + '|' + low(f.sabor)]; })) return null;
           var q = man.v ? '?v=' + man.v : '';
-          var srcs = [B + m.dir + '/base.jpg' + q, B + m.dir + '/sabores.png' + q].concat(vis.map(function (f) { return B + m.dir + '/' + f.img + q; }));
-          return Promise.all(srcs.map(img)).then(function (ims) {
+          var srcs = [B + m.dir + '/base.jpg' + q, B + m.dir + '/sabores.png' + q].concat(vis.map(function (f) { return f.img ? B + m.dir + '/' + f.img + q : null; }));
+          return Promise.all(srcs.map(function (src) { return src && img(src); })).then(function (ims) {
             var c = document.createElement('canvas'); c.width = man.w; c.height = man.h;
             var ctx = c.getContext('2d');
             ctx.drawImage(ims[0], 0, 0, man.w, man.h);
             // Igual que en Canva: el bloque SABORES + lista queda centrado donde estaba.
             var L = m.L, n0 = m.list.n0, g = m.list.top - m.sab.top, n = vis.length;
             var centro2 = m.sab.top + m.list.top + (n0 - 1) * L + m.c;
-            var top = (centro2 + g - (n - 1) * L - m.c) / 2;
+            var centro = (centro2 + g - m.c) / 2;
+            var espacio = 2 * Math.min(centro - g - 36, man.h - centro - m.c - 36);
+            if (n > 1) L = Math.min(L, espacio / (n - 1));
+            var top = centro - (n - 1) * L / 2;
             ctx.drawImage(ims[1], Math.round(m.sab.left + m.sabox), Math.round(top - g + m.saboy));
             ctx.fillStyle = '#000';
             ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
             vis.forEach(function (f, k) {
               var x = m.list.left, y = top + k * L;
+              if (!f.img) {
+                var texto = '• ' + f.sabor.trim().toUpperCase(), ancho = man.w - x - 20;
+                ctx.save();
+                ctx.font = 'bold ' + Math.round(m.fs) + 'px Georgia, serif';
+                ctx.fillStyle = '#39342f'; ctx.textBaseline = 'middle';
+                ctx.fillText(texto, x + 4, y + m.c / 2, ancho);
+                var fin = Math.min(ancho, ctx.measureText(texto).width);
+                ctx.restore();
+                if (raya[low(m.modelo) + '|' + low(f.sabor)]) pastilla(ctx, x + 7, y + m.c / 2 - 11, x + fin, 22);
+                return;
+              }
               ctx.drawImage(ims[k + 2], Math.round(x + m.imgox), Math.round(y + m.imgoy));
               var bx1 = ponerEmoji(ctx, f, x, y);
               if (raya[low(m.modelo) + '|' + low(f.sabor)]) pastilla(ctx, x + f.bx0, y + f.by, x + bx1, 22);
@@ -131,7 +150,7 @@
       op = op || {};
       estilos();
       var sel = {};
-      if (!lista.length) { cont.innerHTML = '<div class="mv-vacio">No hay sabores en ningún lado por ahora.</div>'; return; }
+      if (!lista.length) { cont.innerHTML = '<div class="mv-vacio">No hay menús disponibles para esta maleta.</div>'; return; }
       function escogidas() { return lista.filter(function (x, i) { return sel[i]; }); }
       function pintar() {
         var n = escogidas().length, todas = n === lista.length;

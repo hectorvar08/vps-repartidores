@@ -269,7 +269,7 @@
 
   <div class="aviso" id="aviso"></div>
 
-<script src="../menu/menu.js?v=3"></script>
+<script src="../menu/menu.js?v=4"></script>
 <script>MenuVPS.base = '../menu/';</script>
 <script>
   // Las ventas van directo a la base nueva (Supabase), con el PIN de cada repartidor.
@@ -488,7 +488,7 @@
     var g = leer('vps2-rep', null);
     if (g && g.nombre && g.pin) {
       S.nombre = g.nombre; S.pin = g.pin;
-      var mn = leer('vps2-menu', null); S.menuOk = !!(mn && mn.nombre === g.nombre && mn.ok);
+      var mn = leer('vps2-menu-maletas', null); S.menuOk = !!(mn && mn.nombre === g.nombre && mn.ok);
       var hoy = leer('vps2-hoy', null);
       // Ya entró antes: abre luego luego, aunque no haya señal.
       S.hoy = hoy && hoy.nombre === g.nombre ? hoy : null;
@@ -537,7 +537,8 @@
   }
   function salir() {
     if (cola().length && !confirm('Hay ventas que todavía no se guardan. ¿Salir de todos modos?')) return;
-    borrar('vps2-rep'); borrar('vps2-hoy'); borrar('vps2-menu'); S.nombre = S.pin = S.hoy = null; S.menuOk = false; pintarRed(); ir('p-nombre');
+    borrar('vps2-rep'); borrar('vps2-hoy'); borrar('vps2-menu-maletas'); MENU.pedido++; MENU.clave = ''; $('menu-fotos').innerHTML = '';
+    S.nombre = S.pin = S.hoy = null; S.menuOk = false; pintarRed(); ir('p-nombre');
   }
 
   // ---- Inicio ----
@@ -616,7 +617,7 @@
     var c = cola(), k = c.findIndex(function (v) { return v.id === d.id; });
     if (k >= 0 && !S.enviando) { c.splice(k, 1); guardarCola(c); S.hoy.deshacer = null; pintarHoy(); aviso('Venta borrada', true); return; }
     S.hoy.deshacer = null; pintarDeshacer();
-    llamar('deshacer', [S.nombre, S.pin, d.id], function (r) { recibir(r); aviso('Venta borrada', true); },
+    llamar('deshacer', [S.nombre, S.pin, d.id], function (r) { recibir(r); revisarMenu(); aviso('Venta borrada', true); },
       function (e) { S.hoy.deshacer = d; pintarDeshacer(); aviso(msg(e), false); });
   }
 
@@ -787,6 +788,7 @@
       else if (d && S.hoy.deshacer) { S.hoy.deshacer.fin = d.fin; pintarDeshacer(); }
       else { S.hoy.deshacer = null; pintarDeshacer(); }                      // ya había pasado o lo quitaron
       enviarCola();
+      if (!S.enviando) revisarMenu();
     }, function (e) {
       S.enviando = false;
       var q = cola();
@@ -881,34 +883,39 @@
   function enviarGarantia() {
     var b = $('g-boton'); b.disabled = true; b.textContent = 'Guardando…';
     llamar('registrarGarantia', [S.nombre, S.pin, { fila:GR.fila, modelo:GR.modelo, sabor:GR.sabor, falla:GR.falla, mEnt:GR.mEnt, sEnt:GR.sEnt }], function (r) {
-      recibir(r); ir('p-inicio'); aviso('¡Garantía registrada!', true);
+      recibir(r); revisarMenu(); ir('p-inicio'); aviso('¡Garantía registrada!', true);
     }, function (e) {
       b.disabled = false; b.textContent = '🛠 REGISTRAR GARANTÍA';
       aviso(esDeLaApp(e) ? msg(e) : 'Las garantías necesitan internet. Intenta cuando tengas señal.', false);
     });
   }
 
-  // ---- Menú (8 dic): mismas imágenes que los de Canva. Rayado lo que no traes; lo que no hay en ningún lado no sale. ----
-  var MENU = { clave:'', lista:[] };
+  // ---- Menú (8 dic): mismas imágenes que los de Canva. Rayado lo que no traes; lo que ya no hay en ninguna maleta no sale. ----
+  var MENU = { clave:'', lista:[], pedido:0 };
   function revisarMenu() {
     if (!S.nombre) return;
+    var pedido = ++MENU.pedido;
     llamar('menu', [S.nombre, S.pin], function (r) {
+      if (pedido !== MENU.pedido) return;
       S.menuOk = !!r.maleta;
-      guardar('vps2-menu', { nombre:S.nombre, ok:S.menuOk, est:r.sabores || [] });
+      guardar('vps2-menu-maletas', { nombre:S.nombre, ok:S.menuOk, est:r.sabores || [] });
       pintarBarra();
       if ($('p-menu').classList.contains('activa')) pintarMenu(r.sabores || []);
     }, function () {});
   }
   function cargarMenu(avisar) {
-    var mn = leer('vps2-menu', null);
-    if (mn && mn.nombre === S.nombre && mn.est && mn.est.length) pintarMenu(mn.est);
+    var mn = leer('vps2-menu-maletas', null);
+    if (mn && mn.nombre === S.nombre && Array.isArray(mn.est)) pintarMenu(mn.est);
+    var pedido = ++MENU.pedido;
     llamar('menu', [S.nombre, S.pin], function (r) {
+      if (pedido !== MENU.pedido) return;
       S.menuOk = !!r.maleta;
-      guardar('vps2-menu', { nombre:S.nombre, ok:S.menuOk, est:r.sabores || [] });
+      guardar('vps2-menu-maletas', { nombre:S.nombre, ok:S.menuOk, est:r.sabores || [] });
       pintarBarra(); pintarMenu(r.sabores || []);
       if (avisar) aviso('Menú al día', true);
     }, function (e) {
-      if (!(mn && mn.est && mn.est.length)) $('menu-fotos').innerHTML = '<div class="cargando">' + (esDeLaApp(e) ? esc(msg(e)) : 'Sin internet. Abre el menú cuando tengas señal.') + '</div>';
+      if (pedido !== MENU.pedido) return;
+      if (!(mn && Array.isArray(mn.est))) $('menu-fotos').innerHTML = '<div class="cargando">' + (esDeLaApp(e) ? esc(msg(e)) : 'Sin internet. Abre el menú cuando tengas señal.') + '</div>';
       else if (avisar) aviso(esDeLaApp(e) ? msg(e) : 'Sin internet: es el último menú que se cargó', false);
     });
   }
@@ -920,13 +927,17 @@
     MenuVPS.armar(est).then(function (lista) {
       if (MENU.clave !== clave) { MenuVPS.soltar(lista); return; }
       MenuVPS.soltar(MENU.lista); MENU.lista = lista; poner();
-    }, function (e) { MENU.clave = ''; $('menu-fotos').innerHTML = '<div class="cargando">' + esc(msg(e)) + '</div>'; });
+    }, function (e) { if (MENU.clave !== clave) return; MENU.clave = ''; $('menu-fotos').innerHTML = '<div class="cargando">' + esc(msg(e)) + '</div>'; });
   }
 
-  window.addEventListener('online', function () { pintarRed(true); enviarCola(); });
+  window.addEventListener('online', function () { pintarRed(true); enviarCola(); if (pagActual() === 1) revisarMenu(); });
   window.addEventListener('offline', function () { pintarRed(false); });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.nombre) { pintarHoy(); enviarCola(); } });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.nombre) { pintarHoy(); enviarCola(); if (pagActual() === 1) revisarMenu(); } });
   setInterval(function () { if (S.nombre && !document.hidden) { pintarHoy(); enviarCola(); } }, 60000);
+  // Cambios de la otra maleta mientras esta pantalla sigue abierta.
+  setInterval(function () {
+    if (S.nombre && !document.hidden && !S.enviando && navigator.onLine !== false && pagActual() === 1) revisarMenu();
+  }, 30000);
 
   // Guarda la app en el cel para que abra sin internet.
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});

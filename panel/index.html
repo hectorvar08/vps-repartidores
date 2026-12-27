@@ -629,7 +629,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="api.js?v=14"></script>
 <script src="cofre.js?v=1"></script>
-<script src="../menu/menu.js?v=3"></script>
+<script src="../menu/menu.js?v=4"></script>
 <script>MenuVPS.base = '../menu/';</script>
 
 <script>
@@ -2227,17 +2227,35 @@ function hacerMalModo() {
     toast(rep ? 'Le repusiste ' + pz + (pz === 1 ? ' pieza' : ' piezas') : 'Regresó ' + pz + (pz === 1 ? ' pieza' : ' piezas') + ' a tu casa');
   }, function (e) { b.disabled = false; b.textContent = rep ? 'Reponer' : 'Regresar a casa'; toast(msg(e), false); });
 }
-// Menú del repartidor: todo lo que hay (en casa o en maletas); rayado lo que él no trae.
-var MENU_MAL = { clave:'', lista:[] };
+// Menú del repartidor: solo sabores con saldo positivo en alguna maleta. Se raya lo que él no trae.
+var pedidoMenuMal = 0, MENU_MAL = { clave:'', lista:[] };
 function pintarMenuMaleta(m) {
-  var est = [];
-  D.stock.modelos.forEach(function (mo) { mo.sabores.forEach(function (s) { if (s.piezas > 0) est.push({ m:mo.nombre, s:s.sabor, r:smTrae(mo.nombre, s.sabor) <= 0 }); }); });
+  var pedido = ++pedidoMenuMal, est = [];
+  // La casa no participa. Un saldo negativo tampoco cancela otra maleta.
+  function claveSabor(mo, sa) { return JSON.stringify([mo.trim().toLowerCase(), sa.trim().toLowerCase()]); }
+  var enMaletas = new Set(), propias = new Set();
+  (D.maletas || []).forEach(function (bolsa) {
+    bolsa.trae.forEach(function (x) {
+      if (x.piezas <= 0) return;
+      var k = claveSabor(x.modelo, x.sabor);
+      enMaletas.add(k);
+      if (bolsa.nombre === m.nombre) propias.add(k);
+    });
+  });
+  D.stock.modelos.forEach(function (mo) {
+    mo.sabores.forEach(function (s) {
+      var k = claveSabor(mo.nombre, s.sabor);
+      if (enMaletas.has(k))
+        est.push({ m:mo.nombre, s:s.sabor, r:!propias.has(k) });
+    });
+  });
   var clave = m.nombre + '|' + JSON.stringify(est);
   var poner = function () { var c = $('mal-menu'); if (c) MenuVPS.galeria(c, MENU_MAL.lista, { abajo:'calc(var(--nav) + var(--abajo))', aviso:function (t, ok) { toast(t, ok); } }); };
   if (MENU_MAL.clave === clave) { poner(); return; }
   MenuVPS.armar(est).then(function (lista) {
+    if (pedido !== pedidoMenuMal) { MenuVPS.soltar(lista); return; }
     MenuVPS.soltar(MENU_MAL.lista); MENU_MAL = { clave:clave, lista:lista }; poner();
-  }, function (e) { var c = $('mal-menu'); if (c) c.innerHTML = '<div class="caja vacio">' + esc(msg(e)) + '</div>'; });
+  }, function (e) { if (pedido !== pedidoMenuMal) return; var c = $('mal-menu'); if (c) c.innerHTML = '<div class="caja vacio">' + esc(msg(e)) + '</div>'; });
 }
 function borrarMovMaleta(fila) {
   if (!confirm('¿Borrar este movimiento de la maleta? Las piezas regresan a como estaban antes.')) return;
@@ -3543,9 +3561,9 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
     if (guardado) recibir(guardado);
     refrescar(false);
   });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && D && !V.conteo && !V.malModo && !(V.maleta && V.malSec === 'menu') && Date.now() - new Date(D.hora).getTime() > 60000) refrescar(false); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && D && !V.conteo && !V.malModo && !document.querySelector('#mal-menu .mv-foto.sel') && Date.now() - new Date(D.hora).getTime() > 60000) refrescar(false); });
   // Cada minuto, mientras está abierta y sin un formulario ni un conteo abierto (si no, borraría lo que va escribiendo), trae lo nuevo (ventas de los repartidores).
-  setInterval(function () { var e = document.activeElement; if (e && e.closest('.gas-rep')) return; if (!document.hidden && !PEND && !V.conteo && !V.malModo && !(V.maleta && V.malSec === 'menu') && !$('hoja').classList.contains('abierta')) refrescar(false); }, 60000);
+  setInterval(function () { var e = document.activeElement; if (e && e.closest('.gas-rep')) return; if (!document.hidden && !PEND && !V.conteo && !V.malModo && !document.querySelector('#mal-menu .mv-foto.sel') && !$('hoja').classList.contains('abierta')) refrescar(false); }, 60000);
 })();
 </script>
 </body>
