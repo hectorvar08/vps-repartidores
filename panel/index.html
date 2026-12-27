@@ -2308,8 +2308,8 @@ function pintarFormSurtir() {
     } else {
       h += '<div class="fila"><b>' + esc(g.modelo) + '</b><button class="tenue" onclick="guardarFilasSm();SM.modelos.splice(' + i + ',1);if(!SM.modelos.length)SM.modelos.push({modelo:\'\'});pintarFormSurtir()">Quitar</button></div>';
       g.sabores.forEach(function (s, k) {
-        var c = smCasa(g.modelo, s), t = smTrae(g.modelo, s);
-        h += '<div class="renglon" style="gap:8px"><div class="crece" style="min-width:0">' + esc(s) + '<div class="tenue"><span' + (sur && c <= 0 ? ' class="bajo"' : '') + '>' + c + ' en casa</span> · trae ' + t + '</div></div>' +
+        var casa = sur ? '' : '<span>' + smCasa(g.modelo, s) + ' en casa</span> · ';
+        h += '<div class="renglon" style="gap:8px"><div class="crece" style="min-width:0">' + esc(s) + '<div class="tenue">' + casa + 'trae ' + smTrae(g.modelo, s) + '</div></div>' +
           '<button class="chip" style="min-width:44px;background:var(--capa)" onclick="smMas(' + i + ',' + k + ',-1)">−</button>' +
           '<input class="entrada num" style="width:58px;min-height:44px;padding:8px 4px;text-align:center" id="sm-c-' + i + '-' + k + '" inputmode="numeric" placeholder="0" value="' + esc(g.cant[s] || '') + '" oninput="smTotal()">' +
           '<button class="chip" style="min-width:44px;background:var(--capa)" onclick="smMas(' + i + ',' + k + ',1)">+</button></div>';
