@@ -1,8 +1,8 @@
 // Menús de las maletas (8 dic 2026). Se ven igual que los de Canva:
 // base.jpg = fondo, foto, título, precio e intensidad; cada sabor es su renglón tal cual salió de Canva;
 // la barra negra (gruesa, puntas redondas) raya lo que ese repartidor no trae.
-// Los emojis (8 dic) no vienen en la imagen: los dibuja el cel con su propia letra de emojis
-// (en iPhone salen iguales que en WhatsApp), del mismo alto y en el mismo lugar que en Canva.
+// El teléfono dibuja los emojis. En las plantillas con iconos incrustados, el original
+// se conserva como respaldo si no hay un emoji nativo a color.
 // Lo usan VPS Admin (panel/) y la app de repartidores. MenuVPS.base = carpeta de menu/ vista desde la página.
 (function () {
   var MAN = null, IMGS = {};
@@ -37,11 +37,47 @@
     ctx = c.getContext('2d'); ctx.font = S + 'px ' + FUENTE_EMOJI; ctx.textBaseline = 'alphabetic';
     ctx.fillText(e, S / 2, 1.4 * S);
     var d = ctx.getImageData(0, 0, w, h).data, x0 = w, y0 = h, x1 = -1, y1 = -1;
+    var color = false;
     for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
-      if (d[(y * w + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      var p = (y * w + x) * 4;
+      if (d[p + 3] <= 40) continue;
+      if (Math.abs(d[p] - d[p + 1]) > 8 || Math.abs(d[p] - d[p + 2]) > 8) color = true;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
     }
-    EMO[e] = x1 < 0 ? null : { c: c, x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+    EMO[e] = x1 < 0 ? null : { c: c, x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, color: color };
     return EMO[e];
+  }
+  function centrado(ctx, t, x, y, lado) {
+    var k = lado / Math.max(t.w, t.h), w = t.w * k, h = t.h * k;
+    ctx.drawImage(t.c, t.x, t.y, t.w, t.h, x - w / 2, y - h / 2, w, h);
+  }
+  function ponerHumo(ctx, centro) {
+    if (!centro) return;
+    var t = emoji('💨');
+    if (!t || !t.color) return;
+    var x = centro[0], y = centro[1];
+    // Cubrir únicamente el humo de la etiqueta, sin tocar la palabra ni la escala.
+    ctx.save();
+    ctx.fillStyle = '#f7f7f7';
+    ctx.fillRect(x - 22, y - 20, 44, 40);
+    centrado(ctx, t, x, y, 36);
+    ctx.restore();
+  }
+  function ponerRenglon(ctx, m, f, fila, x, y) {
+    var izq = Math.round(x + m.imgox), arriba = Math.round(y + m.imgoy);
+    if (f.frutas) {
+      var iconos = f.frutas.map(emoji);
+      if (iconos.every(function (t) { return t && t.color; })) {
+        // La parte de la imagen anterior al emoji contiene el punto y todo el texto.
+        ctx.drawImage(fila, 0, 0, f.corte, fila.height, izq, arriba, f.corte, fila.height);
+        iconos.forEach(function (t, i) {
+          centrado(ctx, t, x + f.bx1 - (iconos.length - 1 - i) * 40, y + f.by + 11, 35);
+        });
+        return f.bx1;
+      }
+    }
+    ctx.drawImage(fila, izq, arriba);
+    return ponerEmoji(ctx, f, x, y);
   }
   // Pone el emoji del renglón y regresa dónde termina la barra (a la mitad del último emoji).
   function ponerEmoji(ctx, f, x, y) {
@@ -57,7 +93,7 @@
   var MenuVPS = {
     base: 'menu/',
     manifiesto: function () {
-      if (!MAN) MAN = fetch(MenuVPS.base + 'menu.json?v=4', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('No se pudo cargar el menú'); return r.json(); })
+      if (!MAN) MAN = fetch(MenuVPS.base + 'menu.json?v=5', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('No se pudo cargar el menú'); return r.json(); })
         .catch(function (e) { MAN = null; throw e; });
       return MAN;
     },
@@ -84,6 +120,7 @@
             var c = document.createElement('canvas'); c.width = man.w; c.height = man.h;
             var ctx = c.getContext('2d');
             ctx.drawImage(ims[0], 0, 0, man.w, man.h);
+            ponerHumo(ctx, m.humo);
             // Igual que en Canva: el bloque SABORES + lista queda centrado donde estaba.
             var L = m.L, n0 = m.list.n0, g = m.list.top - m.sab.top, n = vis.length;
             var centro2 = m.sab.top + m.list.top + (n0 - 1) * L + m.c;
@@ -107,8 +144,7 @@
                 if (raya[low(m.modelo) + '|' + low(f.sabor)]) pastilla(ctx, x + 7, y + m.c / 2 - 11, x + fin, 22);
                 return;
               }
-              ctx.drawImage(ims[k + 2], Math.round(x + m.imgox), Math.round(y + m.imgoy));
-              var bx1 = ponerEmoji(ctx, f, x, y);
+              var bx1 = ponerRenglon(ctx, m, f, ims[k + 2], x, y);
               if (raya[low(m.modelo) + '|' + low(f.sabor)]) pastilla(ctx, x + f.bx0, y + f.by, x + bx1, 22);
             });
             return aBlob(c, 'image/jpeg', 0.92).then(function (b) {
