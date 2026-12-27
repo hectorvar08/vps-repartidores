@@ -494,6 +494,13 @@
   .mk-pubs-chat img, .mk-pubs-chat .sinf { width:100%; aspect-ratio:1/1; object-fit:cover; border-radius:7px; display:block; background:var(--capa2); margin-bottom:3px; }
   .mk-pubs-chat span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   /* 13 dic, v2: igual a Marketplace (sus capturas) */
+  .canales {display:flex;gap:3px;background:white;border-radius:17px;padding:5px;margin:0 0 16px;border:1px solid var(--linea)}
+  .canales button {flex:1;min-width:0;display:grid;justify-items:center;gap:4px;padding:8px 0;font-size:clamp(11px,3.2vw,14px);font-weight:700;color:var(--suave)}
+  .canales .actual {color:var(--pitaya);background:var(--pitaya-suave);border-radius:13px}
+  .canales svg {width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  #red-social {position:fixed;inset:0;z-index:95;background:white;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);margin:auto;max-width:580px}
+  #red-social iframe {width:100%;flex:1;min-height:0;border:0}
+  #red-social button {padding:8px 16px;text-align:left;color:var(--suave);font-size:14px;font-weight:700}
   .mk-cab { display:flex; align-items:center; justify-content:space-between; margin:8px 0 12px; }
   .mk-cab h1 { margin:0; font-size:30px; font-weight:800; letter-spacing:-.5px; }
   .mk-chips { display:flex; gap:8px; overflow-x:auto; margin:0 -16px 16px; padding:0 16px 2px; scrollbar-width:none; }
@@ -768,7 +775,7 @@ function cabeza(titulo, sub) {
 }
 
 // ===================== Navegación =====================
-var TABS = [['hoy','Hoy'],['ventas','Ventas'],['pendientes','Pendientes'],['stock','Stock'],['market','Marketplace'],['mas','Más']];  // 13 dic: + Marketplace  // 11 dic: Ventas + Cierre diario = calendario
+var TABS = [['hoy','Hoy'],['ventas','Ventas'],['pendientes','Pendientes'],['stock','Stock'],['market','Redes'],['mas','Más']];  // 13 dic: + Marketplace  // 11 dic: Ventas + Cierre diario = calendario
 $('tabs').insertAdjacentHTML('beforeend', TABS.map(function (t) {
   return '<button id="tab-' + t[0] + '" aria-label="' + t[1] + '" onclick="tocarTab(\'' + t[0] + '\')">' + svg(t[0]) + '</button>';
 }).join(''));
@@ -3102,13 +3109,39 @@ function mkHora(iso) {
   if (mismo(d, ay)) return 'ayer';
   return d.getDate() + ' ' + ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][d.getMonth()];
 }
+
+function canalesHtml(){
+  return '<div class="canales" data-sin-deslizar>'+[
+    ['Marketplace','M3 10v11h18V10M2 10l2-7h16l2 7q-3 5-7 0-3 5-6 0-4 5-7 0M9 21v-6h6v6'],
+    ['Instagram','M8 2H16Q22 2 22 8V16Q22 22 16 22H8Q2 22 2 16V8Q2 2 8 2M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17.5 6.5h.1'],
+    ['WhatsApp','M3 22l1.4-5A9.6 9.6 0 1 1 8 21ZM8 7q-2 3 2 7t7 2l-3-2-1 1q-3-1-4-4l1-1z']
+  ].map(function(c,i){return '<button '+(i?'onclick="abrirRed('+i+')"':'class="actual" aria-current="page"')+'><svg viewBox="0 0 24 24"><path d="'+c[1]+'"/></svg>'+c[0]+'</button>';}).join('')+'</div>';
+}
+async function abrirRed(n){
+  if($('red-social'))return;
+  var box=document.createElement('div'),antes=document.body.style.overflow;
+  box.id='red-social';box.setAttribute('data-sin-deslizar','');
+  box.innerHTML='<button type="button">‹ Volver a Redes</button><p style="padding:16px">Abriendo…</p>';
+  document.body.appendChild(box);document.body.style.overflow='hidden';
+  box.firstChild.onclick=function(){box.remove();document.body.style.overflow=antes};
+  try{
+    var r=await Promise.all([fetch('./redes.html?v=1'),sb.auth.getSession()]);
+    var user=r[1].data.session?.user?.id,html=await r[0].text();
+    if(!user||!r[0].ok||!html.includes('VPS-REDES-1'))throw Error();
+    if(!box.isConnected)return;
+    var frame=document.createElement('iframe');frame.title=n===1?'Instagram':'WhatsApp';
+    frame.dataset.canal=String(n);frame.dataset.cuenta=user;
+    frame.srcdoc=html;box.lastChild.replaceWith(frame);
+  }catch(e){box.lastChild.textContent='No se pudo abrir. Revisa tu sesión y tu conexión e intenta de nuevo.'}
+}
 function pintarMarket() {
   if (!MK.cargado) mkCargar();
   if (V.mk) { pintarMkChat(); return; }
   if (V.mkp) { pintarMkPub(); return; }
   var abiertos = MK.chats.filter(function (c) { return c.estado === 'abierto'; });
   var nAct = MK.pubs.filter(function (p) { return p.estado === 'activa'; }).length;
-  var h = '<div class="mk-cab"><h1>Marketplace</h1><button class="refrescar" aria-label="Actualizar" onclick="MK.cargado=false;mkCargar();refrescar(true)">' + svg('refrescar') + '</button></div>';
+  var h = '<div class="mk-cab"><h1>Redes</h1><button class="refrescar" aria-label="Actualizar" onclick="MK.cargado=false;mkCargar();refrescar(true)">' + svg('refrescar') + '</button></div>';
+  h += canalesHtml();
   h += '<div class="mk-chips" data-sin-deslizar>' + [['resumen','Resumen'],['chats','Bandeja de entrada'],['compraron','Compraron'],['pubs','Tus publicaciones']].map(function (x) {
     return '<button class="' + (MK.sec === x[0] ? 'sel' : '') + '" onclick="MK.sec=\'' + x[0] + '\';pintar();window.scrollTo(0,0)">' + x[1] + (x[0] === 'chats' && abiertos.length ? '<i class="pto"></i>' : '') + '</button>';
   }).join('') + '</div>';

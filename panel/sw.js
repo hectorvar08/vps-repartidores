@@ -1,9 +1,9 @@
 // VPS Admin: guarda la app en el cel para que abra aunque no haya señal (14 dic).
 // Los datos los guarda la app aparte (IndexedDB) y solo baja lo que cambió.
 // Al cambiar algo de la app, sube el número de VERSION para que los celulares bajen lo nuevo.
-var VERSION = 'vps-panel-28';
+var VERSION = 'vps-panel-29';
 var SUPA = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
-var ARCHIVOS = ['./', 'index.html', 'api.js?v=14', 'cofre.js?v=1', 'manifest.json', '../menu/menu.js?v=5', SUPA];
+var ARCHIVOS = ['./', 'index.html', 'redes.html?v=1', 'perfil-redes.webp', 'api.js?v=14', 'cofre.js?v=1', 'manifest.json', '../menu/menu.js?v=5', SUPA];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) {
@@ -30,7 +30,7 @@ self.addEventListener('fetch', function (e) {
     return;   // la base (Supabase) va directo
   }
   // La página: lo nuevo si hay señal en 3 s; si no, la guardada.
-  if (req.mode === 'navigate') {
+  if (req.mode === 'navigate' && !url.pathname.endsWith('/redes.html')) {
     var red = fetch(req).then(function (r) { if (r.ok) { var c = r.clone(); caches.open(VERSION).then(function (k) { k.put('index.html', c); }); } return r; });
     e.respondWith(conLimite(red, 3000).catch(function () {
       return caches.match('index.html', { ignoreSearch: true }).then(function (r) { return r || red; });
