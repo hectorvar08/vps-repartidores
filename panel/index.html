@@ -3125,7 +3125,7 @@ async function abrirRed(n){
   document.body.appendChild(box);document.body.style.overflow='hidden';
   box.firstChild.onclick=function(){box.remove();document.body.style.overflow=antes};
   try{
-    var r=await Promise.all([fetch('./redes.html?v=1'),sb.auth.getSession()]);
+    var r=await Promise.all([fetch('./redes.html?v=2'),sb.auth.getSession()]);
     var user=r[1].data.session?.user?.id,html=await r[0].text();
     if(!user||!r[0].ok||!html.includes('VPS-REDES-1'))throw Error();
     if(!box.isConnected)return;
