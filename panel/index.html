@@ -494,7 +494,12 @@
   .mk-pubs-chat img, .mk-pubs-chat .sinf { width:100%; aspect-ratio:1/1; object-fit:cover; border-radius:7px; display:block; background:var(--capa2); margin-bottom:3px; }
   .mk-pubs-chat span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   /* 13 dic, v2: igual a Marketplace (sus capturas) */
-  #he-dia,#he-nota {display:block;width:100%;min-width:0;background:var(--capa2);border:0;border-radius:12px;color:inherit;padding:12px;margin-top:8px;font-size:16px}
+  #he-nota {display:block;width:100%;min-width:0;background:var(--capa2);border:0;border-radius:12px;color:inherit;padding:12px;margin-top:8px;font-size:16px}
+  .he-fecha {position:relative;display:grid;grid-template-columns:22px minmax(0,1fr) 22px;align-items:center;gap:6px;overflow:hidden;width:100%;min-height:52px;margin-top:8px;padding:10px 12px;background:var(--capa2);border-radius:14px;text-align:center;font-weight:700;line-height:1.25}
+  .he-fecha svg {width:22px;height:22px;fill:none;stroke:var(--pitaya);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .he-fecha:focus-within {outline:2px solid var(--pitaya);outline-offset:2px}
+  #he-dia {position:absolute;inset:0;width:100%;max-width:100%;height:100%;min-width:0;margin:0;padding:0;border:0;opacity:0;cursor:pointer;font-size:16px}
+  #he-dia::-webkit-calendar-picker-indicator {position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer}
   .canales {display:flex;gap:3px;background:white;border-radius:17px;padding:5px;margin:0 0 16px;border:1px solid var(--linea)}
   .canales button {flex:1;min-width:0;display:grid;justify-items:center;gap:4px;padding:8px 0;font-size:clamp(11px,3.2vw,14px);font-weight:700;color:var(--suave)}
   .canales .actual {color:var(--pitaya);background:var(--pitaya-suave);border-radius:13px}
@@ -3147,13 +3152,26 @@ async function cargarCanal(box,n){
 function diaHistoria(){
   const f=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Tijuana'});return f.format(new Date())
 }
+function fechaVisibleHE(iso){
+ if(!iso)return 'Elegir fecha';
+ const f=new Date(iso+'T12:00:00Z');
+ const texto=f.toLocaleDateString('es-MX',{timeZone:'America/Tijuana',weekday:'long',day:'numeric',month:'long'});
+ return texto.charAt(0).toUpperCase()+texto.slice(1)
+}
 function abrirHistorias(){irTab('market','historias')}
 function panelHistorias(){
  if($('historias-equipo'))return;
+ const fechaHE=diaHistoria();
  $('v-market').innerHTML=`<div id="historias-equipo">
  <button style="color:var(--pitaya);font-weight:700" onclick="irTab('market')">‹ Redes</button>
  <h1>Historias del equipo</h1>
- <div class="caja"><label>Fecha en Mexicali<input type="date" id="he-dia" value="${diaHistoria()}" onchange="cargarHE()"></label>
+ <div class="caja"><label for="he-dia">Fecha en Mexicali</label>
+ <div class="he-fecha">
+   <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M7 14h2m4 0h2m-8 3h2"/></svg>
+   <span id="he-fecha-texto" aria-hidden="true">${fechaVisibleHE(fechaHE)}</span>
+   <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg>
+   <input type="date" id="he-dia" value="${fechaHE}" onchange="$('he-fecha-texto').textContent=fechaVisibleHE(this.value);cargarHE()">
+ </div>
  <fieldset id="he-form" style="border:none;padding:0;margin:0;min-width:0" disabled>
  <label class="btn sec" style="display:block;text-align:center;margin:14px 0;position:relative">Elegir foto<input type="file" accept="image/*" onchange="prepararHE(this)" id="he-file" style="position:absolute;inset:0;opacity:0;width:100%"></label>
  <img hidden id="he-preview" style="width:100%;max-height:40vh;object-fit:contain">
