@@ -498,6 +498,10 @@
   .canales button {flex:1;min-width:0;display:grid;justify-items:center;gap:4px;padding:8px 0;font-size:clamp(11px,3.2vw,14px);font-weight:700;color:var(--suave)}
   .canales .actual {color:var(--pitaya);background:var(--pitaya-suave);border-radius:13px}
   .canales svg {width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  main:has(#v-market.activa #instagram-panel) {padding:0}
+  #instagram-panel {display:flex;flex-direction:column;height:calc(100vh - var(--nav) - var(--abajo));height:calc(100dvh - var(--nav) - var(--abajo));padding-top:calc(8px + env(safe-area-inset-top,0px))}
+  #instagram-panel .canales {margin:0 16px 8px}
+  #instagram-panel iframe {width:100%;flex:1;min-height:0;border:0;background:white}
   #red-social {position:fixed;inset:0;z-index:95;background:white;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);margin:auto;max-width:580px}
   #red-social iframe {width:100%;flex:1;min-height:0;border:0}
   #red-social button {padding:8px 16px;text-align:left;color:var(--suave);font-size:14px;font-weight:700}
@@ -782,6 +786,7 @@ $('tabs').insertAdjacentHTML('beforeend', TABS.map(function (t) {
 V.scrolls = {};
 function idxTab(t) { for (var i = 0; i < TABS.length; i++) if (TABS[i][0] === t) return i; return 0; }
 function irTab(t, sub) {
+  if (V.sub === 'instagram') $('v-market').innerHTML = '';
   V.scrolls[V.tab] = window.scrollY;
   V.tab = t; V.sub = sub || null; V.mk = null; V.mkp = null; V.mkVolver = null; V.conteo = false; V.maleta = null; V.malModo = null; V.malSel = {};
   pintar(); window.scrollTo(0, 0);
@@ -905,7 +910,7 @@ function pintar() {
   if (!D) return;
   TABS.forEach(function (t) { $('tab-' + t[0]).classList.toggle('activa', V.tab === t[0]); $('v-' + t[0]).classList.toggle('activa', V.tab === t[0]); });
   moverBurbuja(idxTab(V.tab));
-  $('flotante').style.display = V.tab === 'hoy' || (V.tab === 'ventas' && !V.cal) || (V.tab === 'market' && !V.mk && !V.mkp && MK.sec === 'chats') ? 'flex' : 'none';
+  $('flotante').style.display = V.tab === 'hoy' || (V.tab === 'ventas' && !V.cal) || (V.tab === 'market' && !V.mk && !V.mkp && V.sub !== 'instagram' && MK.sec === 'chats') ? 'flex' : 'none';
   $('flotante').innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>' + (V.tab === 'market' ? 'Nuevo chat' : 'Venta');
   $('flotante').onclick = V.tab === 'market' ? abrirNuevoChat : abrirVenta;
   ({ hoy:pintarHoy, ventas:pintarVentas, pendientes:pintarPendientes, stock:pintarStock, market:pintarMarket, mas:pintarMas })[V.tab]();
@@ -3110,22 +3115,26 @@ function mkHora(iso) {
   return d.getDate() + ' ' + ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][d.getMonth()];
 }
 
-function canalesHtml(){
+function canalesHtml(activo=0){
   return '<div class="canales" data-sin-deslizar>'+[
     ['Marketplace','M3 10v11h18V10M2 10l2-7h16l2 7q-3 5-7 0-3 5-6 0-4 5-7 0M9 21v-6h6v6'],
     ['Instagram','M8 2H16Q22 2 22 8V16Q22 22 16 22H8Q2 22 2 16V8Q2 2 8 2M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17.5 6.5h.1'],
     ['WhatsApp','M3 22l1.4-5A9.6 9.6 0 1 1 8 21ZM8 7q-2 3 2 7t7 2l-3-2-1 1q-3-1-4-4l1-1z']
-  ].map(function(c,i){return '<button '+(i?'onclick="abrirRed('+i+')"':'class="actual" aria-current="page"')+'><svg viewBox="0 0 24 24"><path d="'+c[1]+'"/></svg>'+c[0]+'</button>';}).join('')+'</div>';
+  ].map(function(c,i){return '<button '+(i!==activo?'onclick="abrirRed('+i+')"':'class="actual" aria-current="page"')+'><svg viewBox="0 0 24 24"><path d="'+c[1]+'"/></svg>'+c[0]+'</button>';}).join('')+'</div>';
 }
-async function abrirRed(n){
+function abrirRed(n){
+  if(n===0 || n===1){irTab('market',n===1?'instagram':null);return}
   if($('red-social'))return;
   var box=document.createElement('div'),antes=document.body.style.overflow;
   box.id='red-social';box.setAttribute('data-sin-deslizar','');
   box.innerHTML='<button type="button">‹ Volver a Redes</button><p style="padding:16px">Abriendo…</p>';
   document.body.appendChild(box);document.body.style.overflow='hidden';
   box.firstChild.onclick=function(){box.remove();document.body.style.overflow=antes};
+  cargarCanal(box,n);
+}
+async function cargarCanal(box,n){
   try{
-    var r=await Promise.all([fetch('./redes.html?v=2'),sb.auth.getSession()]);
+    var r=await Promise.all([fetch('./redes.html?v=3'),sb.auth.getSession()]);
     var user=r[1].data.session?.user?.id,html=await r[0].text();
     if(!user||!r[0].ok||!html.includes('VPS-REDES-1'))throw Error();
     if(!box.isConnected)return;
@@ -3135,6 +3144,13 @@ async function abrirRed(n){
   }catch(e){box.lastChild.textContent='No se pudo abrir. Revisa tu sesión y tu conexión e intenta de nuevo.'}
 }
 function pintarMarket() {
+  if(V.sub==='instagram'){
+    if(!$('instagram-panel')){
+      $('v-market').innerHTML='<div id="instagram-panel" data-sin-deslizar>'+canalesHtml(1)+'<p role="status">Abriendo Instagram…</p></div>';
+      cargarCanal($('instagram-panel'),1);
+    }
+    return;
+  }
   if (!MK.cargado) mkCargar();
   if (V.mk) { pintarMkChat(); return; }
   if (V.mkp) { pintarMkPub(); return; }
