@@ -1,6 +1,6 @@
 // App de repartidores (base nueva): guarda la app en el cel para que abra aunque no haya señal.
 // Al cambiar algo, sube el número de VERSION para que los celulares bajen lo nuevo.
-var VERSION = 'vps-rep-6';
+var VERSION = 'vps-rep-7';
 var ARCHIVOS = ['./', 'index.html', 'manifest.json', '../icono-180.png', '../icono-192.png', '../icono-512.png', '../menu/menu.js?v=5'];
 
 self.addEventListener('install', function (e) {

@@ -494,6 +494,7 @@
   .mk-pubs-chat img, .mk-pubs-chat .sinf { width:100%; aspect-ratio:1/1; object-fit:cover; border-radius:7px; display:block; background:var(--capa2); margin-bottom:3px; }
   .mk-pubs-chat span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   /* 13 dic, v2: igual a Marketplace (sus capturas) */
+  #he-dia,#he-nota {display:block;width:100%;min-width:0;background:var(--capa2);border:0;border-radius:12px;color:inherit;padding:12px;margin-top:8px;font-size:16px}
   .canales {display:flex;gap:3px;background:white;border-radius:17px;padding:5px;margin:0 0 16px;border:1px solid var(--linea)}
   .canales button {flex:1;min-width:0;display:grid;justify-items:center;gap:4px;padding:8px 0;font-size:clamp(11px,3.2vw,14px);font-weight:700;color:var(--suave)}
   .canales .actual {color:var(--pitaya);background:var(--pitaya-suave);border-radius:13px}
@@ -910,7 +911,7 @@ function pintar() {
   if (!D) return;
   TABS.forEach(function (t) { $('tab-' + t[0]).classList.toggle('activa', V.tab === t[0]); $('v-' + t[0]).classList.toggle('activa', V.tab === t[0]); });
   moverBurbuja(idxTab(V.tab));
-  $('flotante').style.display = V.tab === 'hoy' || (V.tab === 'ventas' && !V.cal) || (V.tab === 'market' && !V.mk && !V.mkp && V.sub !== 'instagram' && MK.sec === 'chats') ? 'flex' : 'none';
+  $('flotante').style.display = V.tab === 'hoy' || (V.tab === 'ventas' && !V.cal) || (V.tab === 'market' && !V.mk && !V.mkp && !V.sub && MK.sec === 'chats') ? 'flex' : 'none';
   $('flotante').innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>' + (V.tab === 'market' ? 'Nuevo chat' : 'Venta');
   $('flotante').onclick = V.tab === 'market' ? abrirNuevoChat : abrirVenta;
   ({ hoy:pintarHoy, ventas:pintarVentas, pendientes:pintarPendientes, stock:pintarStock, market:pintarMarket, mas:pintarMas })[V.tab]();
@@ -3143,7 +3144,80 @@ async function cargarCanal(box,n){
     frame.srcdoc=html;box.lastChild.replaceWith(frame);
   }catch(e){box.lastChild.textContent='No se pudo abrir. Revisa tu sesión y tu conexión e intenta de nuevo.'}
 }
+function diaHistoria(){
+  const f=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Tijuana'});return f.format(new Date())
+}
+function abrirHistorias(){irTab('market','historias')}
+function panelHistorias(){
+ if($('historias-equipo'))return;
+ $('v-market').innerHTML=`<div id="historias-equipo">
+ <button style="color:var(--pitaya);font-weight:700" onclick="irTab('market')">‹ Redes</button>
+ <h1>Historias del equipo</h1>
+ <div class="caja"><label>Fecha en Mexicali<input type="date" id="he-dia" value="${diaHistoria()}" onchange="cargarHE()"></label>
+ <fieldset id="he-form" style="border:none;padding:0;margin:0;min-width:0" disabled>
+ <label class="btn sec" style="display:block;text-align:center;margin:14px 0;position:relative">Elegir foto<input type="file" accept="image/*" onchange="prepararHE(this)" id="he-file" style="position:absolute;inset:0;opacity:0;width:100%"></label>
+ <img hidden id="he-preview" style="width:100%;max-height:40vh;object-fit:contain">
+ <input id="he-nota" placeholder="Instrucción opcional" maxlength="180">
+ <h3>¿Quién la sube?</h3><div id="he-reps"></div>
+ <button class="btn" style="margin-top:14px" onclick="guardarHE()">Asignar historia</button></fieldset></div>
+ <div class="mk-cab"><h2>Asignadas</h2><button onclick="cargarHE()">↻ Actualizar</button></div>
+ <div id="he-lista"></div></div>`;
+ cargarHE()
+}
+async function heRPC(d,accion,datos={}){
+ const r=await sb.rpc('admin_historias',{d,accion,datos});
+ if(r.error||!r.data)throw Error('No se pudo completar. Actualiza para verificar.');
+ return r.data
+}
+let heTurno=0;
+async function cargarHE(accion='listar',datos={}){
+ if($('he-dia').disabled)return;
+ const dia=$('he-dia'),form=$('he-form'),lista=$('he-lista'),turno=++heTurno,d=dia.value;
+ form.disabled=true;dia.disabled=accion!=='listar';lista.textContent='Cargando…';
+ if(!d){lista.textContent='Elige una fecha';return}
+ try{
+ const r=await heRPC(d,accion,datos);
+ if(!lista.isConnected||turno!==heTurno)return;
+ if(accion==='crear'){
+ $('he-file').value='';$('he-preview').hidden=true;$('he-preview').removeAttribute('src');$('he-nota').value='';
+ toast('Historia asignada',true)
+ }
+ const seleccion=[...$('he-reps').querySelectorAll(':checked')].map(c=>c.value);
+ $('he-reps').innerHTML=r.reps.map(x=>`<label style="display:flex;align-items:center;gap:10px;padding:9px 0;font-size:16px"><input type="checkbox" style="width:21px;height:21px;accent-color:var(--pitaya)" value="${x.id}" ${seleccion.includes(String(x.id))?'checked':''}>${esc(x.nombre)}</label>`).join('');
+ form.disabled=d<diaHistoria();
+ lista.innerHTML=r.items.map((x,i)=>`<div class="caja"><div style="display:flex;gap:14px"><img alt="Historia ${i+1}" style="object-fit:contain;width:32%;max-height:185px;border-radius:10px"><div style="flex:1;overflow-wrap:anywhere"><b>${esc(x.nota)||'Historia '+(i+1)}</b>${x.equipo.map(a=>`<p>${esc(a.nombre)} · ${a.subida?'✓ Confirmó '+new Date(a.subida).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit',timeZone:'America/Tijuana'}):'Pendiente'}</p>`).join('')}<button style="color:var(--pitaya)" onclick="if(confirm('¿Retirar la foto de todo el equipo y quitar sus confirmaciones?'))cargarHE('quitar',{id:'${x.id}'})">Retirar</button></div></div></div>`).join('')||'<div class="vacio">Sin historias para esta fecha.</div>';
+ const fotos=lista.querySelectorAll('img');
+ for(const [i,x] of r.items.entries()){
+ if(!fotos[i].isConnected)break;
+ try{fotos[i].src='data:image/jpeg;base64,'+(await heRPC(d,'foto',{id:x.id})).foto}catch{fotos[i].alt='Foto no disponible'}
+ }
+ }catch(e){if(turno===heTurno)lista.textContent='No se pudo completar. Toca Actualizar para verificar.'}
+ finally{if(turno===heTurno)dia.disabled=false}
+}
+async function prepararHE(input){
+ const img=$('he-preview'),archivo=input.files[0];img.hidden=true;img.removeAttribute('src');
+ if(!archivo)return;
+ const url=URL.createObjectURL(archivo);
+ try{
+ const foto=new Image();foto.src=url;await foto.decode();
+ if(input.files[0]!==archivo)return;
+ let c=document.createElement('canvas'),k=Math.min(1,1920/Math.max(foto.width,foto.height));
+ c.width=Math.round(foto.width*k);c.height=Math.round(foto.height*k);
+ const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);g.drawImage(foto,0,0,c.width,c.height);
+ for(const q of [.92,.82,.68,.52]){
+ const data=c.toDataURL('image/jpeg',q);
+ if(data.startsWith('data:image/jpeg;base64,')&&data.length<=1700000){img.src=data;img.hidden=false;return}
+ }
+ throw Error()
+ }catch{toast('Elige otra foto en JPG o PNG')}finally{URL.revokeObjectURL(url)}
+}
+function guardarHE(){
+ const ids=[...$('he-reps').querySelectorAll(':checked')].map(c=>Number(c.value)),img=$('he-preview');
+ if(img.hidden||!ids.length)return toast('Elige la foto y al menos un repartidor');
+ cargarHE('crear',{ids,foto:img.src.split(',')[1],nota:$('he-nota').value.trim()})
+}
 function pintarMarket() {
+  if(V.sub==='historias'){panelHistorias();return}
   if(V.sub==='instagram'){
     if(!$('instagram-panel')){
       $('v-market').innerHTML='<div id="instagram-panel" data-sin-deslizar>'+canalesHtml(1)+'<p role="status">Abriendo Instagram…</p></div>';
@@ -3157,7 +3231,7 @@ function pintarMarket() {
   var abiertos = MK.chats.filter(function (c) { return c.estado === 'abierto'; });
   var nAct = MK.pubs.filter(function (p) { return p.estado === 'activa'; }).length;
   var h = '<div class="mk-cab"><h1>Redes</h1><button class="refrescar" aria-label="Actualizar" onclick="MK.cargado=false;mkCargar();refrescar(true)">' + svg('refrescar') + '</button></div>';
-  h += canalesHtml();
+  h += canalesHtml()+'<button class="btn sec" style="margin-bottom:16px" onclick="abrirHistorias()">Historias del equipo ›</button>';
   h += '<div class="mk-chips" data-sin-deslizar>' + [['resumen','Resumen'],['chats','Bandeja de entrada'],['compraron','Compraron'],['pubs','Tus publicaciones']].map(function (x) {
     return '<button class="' + (MK.sec === x[0] ? 'sel' : '') + '" onclick="MK.sec=\'' + x[0] + '\';pintar();window.scrollTo(0,0)">' + x[1] + (x[0] === 'chats' && abiertos.length ? '<i class="pto"></i>' : '') + '</button>';
   }).join('') + '</div>';

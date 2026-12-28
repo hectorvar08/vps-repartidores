@@ -169,6 +169,7 @@
     <div id="caja-deshacer"></div>
     <button class="btn" onclick="nuevaVenta()">➕ ANOTAR VENTA</button>
     <button class="btn chico" onclick="nuevaVenta(true)">Venta tuya</button>
+    <button class="btn gris" onclick="verHistorias()">Historias de hoy<span id="hs-cuenta"></span> ›</button>
     <div class="caja">
       <div class="paso" style="margin:0 0 6px">Mis ventas de hoy</div>
       <div id="lista"></div>
@@ -177,6 +178,12 @@
     <button class="atras" onclick="salir()">Cerrar sesión</button>
   </div>
 
+  <div id="p-historias" class="pantalla">
+    <div class="fila"><button class="atras" onclick="hsTurno++;$('hs-lista').innerHTML='';ir('p-inicio')">‹ Inicio</button><button class="atras" onclick="historiasRep(true)">↻ Actualizar</button></div>
+    <h1>Historias de hoy</h1>
+    <div class="suave">Guarda la foto, súbela en la red indicada y después confirma aquí.</div>
+    <div id="hs-lista"></div>
+  </div>
   <!-- Venta -->
   <div id="p-modelo" class="pantalla">
     <button class="atras" onclick="ir('p-inicio')">‹ Cancelar</button>
@@ -482,7 +489,55 @@
     return { dia:etiquetaDia(h.dia), ventas:ventas, comision:Number(h.comision) || 0, pendientes:h.pendientes || 0, deshacer:des,
              programadas:(h.programadas || []).map(function (e) { return { cliente:e.cliente || '', hora:e.hora || '' }; }) };
   }
+  var hsTurno=0;
+  function verHistorias(){
+    if(!S.pin||S.verificando)return aviso('Espera a que termine el inicio de sesión',false);
+    ir('p-historias');historiasRep(true)
+  }
+  function historiasRep(mostrar,id){
+    if(!S.pin||S.verificando)return;
+    var turno=++hsTurno,lista=$('hs-lista');
+    if(mostrar)lista.textContent='Cargando…';
+    llamar('historias',[id?'confirmar':'listar',id||null],function(r){
+      if(turno!==hsTurno)return;
+      var n=r.items.filter(x=>!x.subida).length;
+      $('hs-cuenta').textContent=n?' · '+n+' pendiente'+(n===1?'':'s'):'';
+      if(!mostrar)return;
+      if(id)aviso('Confirmación guardada',true);
+      lista.innerHTML=r.items.map((x,i)=>`<div class="caja"><b>Historia ${i+1} · ${x.subida?'✓ Confirmada':'Pendiente'}</b>
+        <p style="overflow-wrap:anywhere">${esc(x.nota)}</p>
+        <img alt="Cargando foto…" style="width:100%;max-height:54vh;object-fit:contain;border-radius:12px">
+        <button class="btn" disabled>Guardar o compartir foto</button>
+        ${x.subida?'':'<button class="btn gris" disabled>Ya la subí</button>'}</div>`).join('')||'<div class="caja">Hoy no tienes historias asignadas.</div>';
+      var tarjetas=lista.querySelectorAll('.caja');
+      function siguiente(i){
+        if(turno!==hsTurno||i>=r.items.length)return;
+        var x=r.items[i],tar=tarjetas[i],img=tar.querySelector('img'),btn=tar.querySelectorAll('button');
+        llamar('historias',['foto',x.id],function(f){
+          if(turno!==hsTurno)return;
+          img.src='data:image/jpeg;base64,'+f.foto;img.alt='Historia '+(i+1);
+          btn[0].disabled=false;btn[0].onclick=()=>compartirHistoria(img.src,'historia-'+r.dia+'-'+(i+1)+'.jpg');
+          if(btn[1]){
+            btn[1].disabled=false;
+            btn[1].onclick=()=>{if(confirm('¿Ya publicaste esta historia? Se avisará en el panel.'))historiasRep(true,x.id)}
+          }
+          siguiente(i+1)
+        },function(){img.alt='No se pudo abrir la foto. Toca Actualizar.';siguiente(i+1)})
+      }
+      siguiente(0)
+    },function(e){if(turno===hsTurno&&mostrar)lista.textContent=msg(e)+' · Toca Actualizar para verificar.'})
+  }
+  async function compartirHistoria(src,nombre){
+    try{
+      const bytes=Uint8Array.from(atob(src.split(',')[1]),c=>c.charCodeAt(0));
+      const files=[new File([bytes],nombre,{type:'image/jpeg'})];
+      if(navigator.share&&navigator.canShare?.({files})){await navigator.share({files});return}
+    }catch(e){if(e.name==='AbortError')return}
+    const a=document.createElement('a');a.download=nombre;a.href=src;document.body.appendChild(a);a.click();a.remove();
+    aviso('También puedes mantener presionada la foto para guardarla',true)
+  }
   var FUNCIONES = {
+    historias: function(accion,h){return ['rep_historias',{n:S.nombre,p:S.pin,accion:accion,h:h},function(r){return r}];},
     catalogo:  function () { return ['rep_catalogo', {}, armarCat]; },
     inicio:    function (n, p) { return ['rep_inicio', { p_nombre:n, p_pin:p }, function (r) { return { hoy:armarHoy(r.hoy), cat:armarCat(r.cat), clientes:(r.cat.clientes || []).map(function (a) { return [a]; }) }; }]; },
     registrar: function (n, p, v) { return ['rep_registrar', { p_nombre:n, p_pin:p, venta:v }, function (r) { return { hoy:armarHoy(r.hoy) }; }]; },
@@ -585,7 +640,7 @@
     llamar('inicio', [S.nombre, pin], function (r) {
       S.verificando = false; if (btnV) btnV.disabled = false;
       S.pin = pin; guardar('vps-rep', { nombre:S.nombre, pin:pin });
-      recibir(r); enviarCola(); revisarMenu();
+      recibir(r); enviarCola(); revisarMenu(); if(pagActual()===0)historiasRep(false);
     }, function (e) {
       S.verificando = false; if (btnV) btnV.disabled = false;
       S.pinTmp = ''; pintarPuntos(); $('pin-estado').textContent = ''; ir('p-pin');
@@ -595,6 +650,7 @@
   function salir() {
     if (cola().length && !confirm('Hay ventas que todavía no se guardan. ¿Salir de todos modos?')) return;
     borrar('vps-rep'); borrar('vps-hoy'); borrar('vps-menu-maletas'); MENU.pedido++; MENU.clave = ''; $('menu-fotos').innerHTML = '';
+    hsTurno++;$('hs-cuenta').textContent='';$('hs-lista').innerHTML='';
     S.nombre = S.pin = S.hoy = null; S.menuOk = false; pintarRed(); ir('p-nombre');
   }
 
@@ -612,7 +668,7 @@
       recibir(r);
       if ($('p-cargando').classList.contains('activa')) ir('p-inicio');
       if (avisar) aviso('Actualizado', true);
-      enviarCola(); revisarMenu();
+      enviarCola(); revisarMenu(); if(pagActual()===0)historiasRep(false);
     }, function (e) {
       if (esDeLaApp(e) && /PIN incorrecto/.test(msg(e))) {
         if (misPendientes().length) { aviso('Tu PIN cambió. Pídele el nuevo a Héctor; tus ventas siguen guardadas.', false); return; }
@@ -1053,7 +1109,7 @@
 
   window.addEventListener('online', function () { pintarRed(true); enviarCola(); if (pagActual() === 1) revisarMenu(); });
   window.addEventListener('offline', function () { pintarRed(false); });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.nombre) { pintarHoy(); enviarCola(); if (pagActual() === 1) revisarMenu(); } });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.nombre) { pintarHoy(); enviarCola(); if(pagActual()===0)historiasRep(false); if (pagActual() === 1) revisarMenu(); } });
   setInterval(function () { if (S.nombre && !document.hidden) { pintarHoy(); enviarCola(); } }, 60000);
   // Cambios de la otra maleta mientras esta pantalla sigue abierta.
   setInterval(function () {
