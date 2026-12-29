@@ -104,11 +104,11 @@
   /* Barra de abajo (8 dic): Ventas de hoy / Menú, como en VPS Admin. Solo André y Alexis (traen maleta). */
   /* Barra de abajo estilo Instagram (9 dic): flotante, de vidrio, burbuja que se desliza. Solo André y Alexis (traen maleta). */
   .barra-abajo { position:fixed; left:0; right:0; bottom:max(10px, calc(env(safe-area-inset-bottom, 0px) - 8px)); z-index:6; display:none; pointer-events:none; }
-  .barra-abajo .tabs { pointer-events:auto; position:relative; width:190px; margin:0 auto; height:62px; padding:0 5px; border-radius:31px; display:grid; grid-template-columns:1fr 1fr;
+  .barra-abajo .tabs { pointer-events:auto; position:relative; width:min(calc(100% - 32px), calc(10px + var(--secciones, 2) * 90px)); margin:0 auto; height:62px; padding:0 5px; border-radius:31px; display:grid; grid-template-columns:repeat(var(--secciones, 2), minmax(0,1fr));
     background:rgba(255,255,255,.68); backdrop-filter:blur(22px) saturate(180%); -webkit-backdrop-filter:blur(22px) saturate(180%);
     border:1px solid rgba(255,255,255,.75); box-shadow:0 10px 30px rgba(30,33,50,.14), 0 1px 3px rgba(30,33,50,.08), inset 0 1px 0 rgba(255,255,255,.9);
     touch-action:none; -webkit-user-select:none; user-select:none; --i:0; }
-  .barra-abajo .burbuja { position:absolute; top:5px; bottom:5px; left:5px; width:calc((100% - 10px) / 2); transform:translateX(calc(var(--i) * 100%)); transition:transform .5s cubic-bezier(.3,1.35,.45,1); pointer-events:none; }
+  .barra-abajo .burbuja { position:absolute; top:5px; bottom:5px; left:5px; width:calc((100% - 10px) / var(--secciones, 2)); transform:translateX(calc(var(--i) * 100%)); transition:transform .5s cubic-bezier(.3,1.35,.45,1); pointer-events:none; }
   .barra-abajo .burbuja i { position:absolute; inset:0 3px; border-radius:26px; background:var(--pitaya-suave); box-shadow:inset 0 0 0 1px rgba(217,58,118,.08); transition:transform .25s cubic-bezier(.3,1.4,.5,1), background .2s; }
   .barra-abajo .tabs.arrastra .burbuja { transition:none; }
   .barra-abajo .tabs.presionado .burbuja i { transform:scale(1.12, 1.1); background:rgba(217,58,118,.16); box-shadow:inset 0 0 0 1px rgba(255,255,255,.7), 0 6px 18px rgba(217,58,118,.18); }
@@ -116,6 +116,7 @@
   @keyframes estira { 0% { transform:scale(1,1); } 35% { transform:scale(1.3,.86); } 70% { transform:scale(.96,1.04); } 100% { transform:scale(1,1); } }
   .barra-abajo button { position:relative; z-index:1; display:flex; align-items:center; justify-content:center; color:var(--tenue); }
   .barra-abajo svg { width:26px; height:26px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; transition:transform .3s cubic-bezier(.3,1.5,.5,1); }
+  #hs-cuenta:not(:empty) {position:absolute;left:calc(50% + 7px);top:5px;min-width:19px;padding:0 4px;border-radius:12px;background:var(--pitaya);color:white;font-size:12px;font-weight:800;line-height:19px;box-shadow:0 0 0 2px var(--tarjeta)}
   .barra-abajo button.activa { color:var(--pitaya); }
   .barra-abajo button.activa svg { stroke-width:2.4; transform:scale(1.06); }
   .barra-abajo button:active svg { transform:scale(.88); }
@@ -169,7 +170,6 @@
     <div id="caja-deshacer"></div>
     <button class="btn" onclick="nuevaVenta()">➕ ANOTAR VENTA</button>
     <button class="btn chico" onclick="nuevaVenta(true)">Venta tuya</button>
-    <button class="btn gris" onclick="verHistorias()">Historias de hoy<span id="hs-cuenta"></span> ›</button>
     <div class="caja">
       <div class="paso" style="margin:0 0 6px">Mis ventas de hoy</div>
       <div id="lista"></div>
@@ -179,8 +179,7 @@
   </div>
 
   <div id="p-historias" class="pantalla">
-    <div class="fila"><button class="atras" onclick="hsTurno++;$('hs-lista').innerHTML='';ir('p-inicio')">‹ Inicio</button><button class="atras" onclick="historiasRep(true)">↻ Actualizar</button></div>
-    <h1>Historias de hoy</h1>
+    <div class="fila"><h1>Historias de hoy</h1><button class="atras" aria-label="Actualizar historias" onclick="historiasRep(true)">↻</button></div>
     <div class="suave">Guarda la foto, súbela en la red indicada y después confirma aquí.</div>
     <div id="hs-lista"></div>
   </div>
@@ -316,6 +315,7 @@
   <nav class="barra-abajo" id="barra-abajo"><div class="tabs" id="tabs"><div class="burbuja"><i></i></div>
     <button id="tab-ventas" aria-label="Ventas de hoy" onclick="tocarTab(0)"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></button>
     <button id="tab-menu" aria-label="Menú" onclick="tocarTab(1)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg></button>
+    <button id="tab-historias" aria-label="Historias de hoy" onclick="tocarTab(PAGS.indexOf('p-historias'))"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1-7.07 17.07M2.7 15.7A10 10 0 0 1 2 12m.7-3.7a10 10 0 0 1 2.23-3.37M8.2 2.75 8.6 2.6"/><path d="m10 8 6 4-6 4z"/></svg><span id="hs-cuenta" aria-hidden="true"></span></button>
   </div></nav>
 
   <div class="aviso" id="aviso"></div>
@@ -348,16 +348,22 @@
     $(id).classList.add('activa'); window.scrollTo(0, 0);
     pintarBarra();
   }
-  // La barra de abajo solo sale en Ventas de hoy y Menú, y solo a quien trae maleta.
+  var PAGS = ['p-inicio','p-historias'], SCR = {}, BUR_I = 0;
   function pintarBarra() {
-    var act = document.querySelector('.pantalla.activa'), id = act ? act.id : '';
-    var ok = !!(S.nombre && S.menuOk && (id === 'p-inicio' || id === 'p-menu'));
-    document.body.classList.toggle('con-barra', ok);
-    if ($('tab-ventas')) { $('tab-ventas').classList.toggle('activa', id === 'p-inicio'); $('tab-menu').classList.toggle('activa', id === 'p-menu'); }
-    if (id === 'p-inicio') moverBurbuja(0); else if (id === 'p-menu') moverBurbuja(1);
+    var act=document.querySelector('.pantalla.activa'), id=act && act.id;
+    if(id==='p-menu' && !S.menuOk){ir('p-inicio');return}
+    PAGS=S.menuOk?['p-inicio','p-menu','p-historias']:['p-inicio','p-historias'];
+    var i=PAGS.indexOf(id);
+    document.body.classList.toggle('con-barra',!!(S.nombre && S.pin && !S.verificando && i>=0));
+    $('tabs').style.setProperty('--secciones',PAGS.length);
+    $('tab-menu').style.display=S.menuOk?'':'none';
+    ['ventas','menu','historias'].forEach(function(nombre){
+      var boton=$('tab-'+nombre), activo=id==='p-'+(nombre==='ventas'?'inicio':nombre);
+      boton.classList.toggle('activa',activo);
+      if(activo)boton.setAttribute('aria-current','page');else boton.removeAttribute('aria-current');
+    });
+    if(i>=0)moverBurbuja(i);
   }
-  // ---- Barra estilo Instagram (9 dic): burbuja, arrastrar sobre la barra y deslizar la pantalla de lado ----
-  var PAGS = ['p-inicio', 'p-menu'], SCR = {}, BUR_I = 0;
   function pagActual() { var a = document.querySelector('.pantalla.activa'); return a ? PAGS.indexOf(a.id) : -1; }
   function moverBurbuja(i, sinEstirar) {
     var t = $('tabs'); if (!t) return; t.style.setProperty('--i', i);
@@ -366,15 +372,17 @@
   }
   // Cambia de sección y regresa a donde ibas en ella (tocar la que ya está abierta sube hasta arriba).
   function irPag(i, y, sinAnim) {
-    var act = pagActual(); if (act >= 0) SCR[act] = window.scrollY;
+    var act = pagActual(); if (act >= 0) SCR[PAGS[act]] = window.scrollY;
+    if(!PAGS[i] || !S.pin || S.verificando)return;
     var el = $(PAGS[i]); if (sinAnim) { el.classList.add('sin-anim'); setTimeout(function () { el.classList.remove('sin-anim'); }, 50); }
-    ir(PAGS[i]); if (i === 1) cargarMenu(false);
+    if(PAGS[i]==='p-historias'){verHistorias();return}
+    ir(PAGS[i]); if (PAGS[i]==='p-menu') cargarMenu(false);
     window.scrollTo(0, y || 0);
   }
-  function tocarTab(i) { if (i === pagActual()) { window.scrollTo(0, 0); return; } irPag(i, SCR[i] || 0); }
+  function tocarTab(i) { if (i === pagActual()) { window.scrollTo(0, 0); return; } irPag(i, SCR[PAGS[i]] || 0); }
   (function () {
     var bar = $('tabs'), x0 = 0, arr = false;
-    function pos(x) { var r = bar.getBoundingClientRect(), w = (r.width - 10) / 2; return Math.max(0, Math.min(1, (x - r.left - 5) / w - .5)); }
+    function pos(x) { var r = bar.getBoundingClientRect(), w = (r.width - 10) / PAGS.length; return Math.max(0, Math.min(PAGS.length-1, (x - r.left - 5) / w - .5)); }
     bar.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; arr = false; bar.classList.add('presionado'); }, { passive:true });
     bar.addEventListener('touchmove', function (e) {
       var x = e.touches[0].clientX;
@@ -419,16 +427,18 @@
         if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
         if (Math.abs(dx) <= Math.abs(dy) * 1.2) { G.modo = 'v'; return; }
         G.modo = 'h'; G.x0 += dx > 0 ? 10 : -10; dx = e.touches[0].clientX - G.x0;
-        G.i = pagActual(); G.j = 1 - G.i; G.W = window.innerWidth; G.cur = $(PAGS[G.i]);
-        var v = $(PAGS[G.j]), sy = window.scrollY, ny = SCR[G.j] || 0;
-        if (G.j === 1 && !$('menu-fotos').querySelector('.mv-rejilla, .mv-vacio')) cargarMenu(false);
+        G.i = pagActual(); G.j = G.i + (dx < 0 ? 1 : -1);
+        if(G.i<0 || !PAGS[G.j]){G=null;return}
+        G.dest=PAGS[G.j]; G.W = window.innerWidth; G.cur = $(PAGS[G.i]);
+        var v = $(PAGS[G.j]), sy = window.scrollY, ny = SCR[G.dest] || 0;
+        if (G.dest === 'p-menu' && !$('menu-fotos').querySelector('.mv-rejilla, .mv-vacio')) cargarMenu(false);
         v.style.cssText = 'display:block;position:absolute;left:16px;right:16px;animation:none;top:' + (G.cur.offsetTop + sy - ny) + 'px;will-change:transform;';
         G.vec = v; G.ny = ny; $('tabs').classList.add('arrastra');
       }
       e.preventDefault();
       if ((dx < 0 ? 1 : -1) !== G.j - G.i) dx = dx / 3.5; // del lado donde no hay nada se resiste, como goma
       G.dx = dx; colocar(dx, false);
-      $('tabs').style.setProperty('--i', Math.max(0, Math.min(1, G.i - dx / G.W)));
+      $('tabs').style.setProperty('--i', Math.max(0, Math.min(PAGS.length-1, G.i - dx / G.W)));
     }, { passive:false });
     function terminar() {
       if (!G || G.modo !== 'h') { G = null; return; }
@@ -437,7 +447,7 @@
       var pasa = haciaVec && (Math.abs(g.dx) > g.W * 0.3 || (Math.abs(g.dx) > 30 && Math.abs(vel) > 0.35));
       if (pasa) {
         colocar((g.i - g.j) * g.W, true); moverBurbuja(g.j);
-        setTimeout(function () { limpiar(g); irPag(g.j, g.ny, true); OCUP = false; }, 320);
+        setTimeout(function () { limpiar(g); if(g.cur.classList.contains("activa"))irPag(PAGS.indexOf(g.dest), g.ny, true); OCUP = false; }, 320);
       } else {
         colocar(0, true); moverBurbuja(g.i, true);
         setTimeout(function () { limpiar(g); OCUP = false; }, 320);
@@ -501,7 +511,8 @@
     llamar('historias',[id?'confirmar':'listar',id||null],function(r){
       if(turno!==hsTurno)return;
       var n=r.items.filter(x=>!x.subida).length;
-      $('hs-cuenta').textContent=n?' · '+n+' pendiente'+(n===1?'':'s'):'';
+      $('hs-cuenta').textContent=n?String(n):'';
+      $('tab-historias').setAttribute('aria-label','Historias de hoy'+(n?', '+n+' pendiente'+(n===1?'':'s'):''));
       if(!mostrar)return;
       if(id)aviso('Confirmación guardada',true);
       lista.innerHTML=r.items.map((x,i)=>`<div class="caja"><b>Historia ${i+1} · ${x.subida?'✓ Confirmada':'Pendiente'}</b>
@@ -639,7 +650,7 @@
     ir('p-inicio');
     llamar('inicio', [S.nombre, pin], function (r) {
       S.verificando = false; if (btnV) btnV.disabled = false;
-      S.pin = pin; guardar('vps-rep', { nombre:S.nombre, pin:pin });
+      S.pin = pin; pintarBarra(); guardar('vps-rep', { nombre:S.nombre, pin:pin });
       recibir(r); enviarCola(); revisarMenu(); if(pagActual()===0)historiasRep(false);
     }, function (e) {
       S.verificando = false; if (btnV) btnV.disabled = false;
@@ -650,7 +661,7 @@
   function salir() {
     if (cola().length && !confirm('Hay ventas que todavía no se guardan. ¿Salir de todos modos?')) return;
     borrar('vps-rep'); borrar('vps-hoy'); borrar('vps-menu-maletas'); MENU.pedido++; MENU.clave = ''; $('menu-fotos').innerHTML = '';
-    hsTurno++;$('hs-cuenta').textContent='';$('hs-lista').innerHTML='';
+    hsTurno++;$('tab-historias').setAttribute('aria-label','Historias de hoy');$('hs-cuenta').textContent='';$('hs-lista').innerHTML='';
     S.nombre = S.pin = S.hoy = null; S.menuOk = false; pintarRed(); ir('p-nombre');
   }
 
@@ -1107,13 +1118,13 @@
     }, function (e) { if (MENU.clave !== clave) return; MENU.clave = ''; $('menu-fotos').innerHTML = '<div class="cargando">' + esc(msg(e)) + '</div>'; });
   }
 
-  window.addEventListener('online', function () { pintarRed(true); enviarCola(); if (pagActual() === 1) revisarMenu(); });
+  window.addEventListener('online', function () { pintarRed(true); enviarCola(); if (PAGS[pagActual()] === 'p-menu') revisarMenu(); });
   window.addEventListener('offline', function () { pintarRed(false); });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.nombre) { pintarHoy(); enviarCola(); if(pagActual()===0)historiasRep(false); if (pagActual() === 1) revisarMenu(); } });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.nombre) { pintarHoy(); enviarCola(); if(pagActual()===0)historiasRep(false); if (PAGS[pagActual()] === 'p-menu') revisarMenu(); } });
   setInterval(function () { if (S.nombre && !document.hidden) { pintarHoy(); enviarCola(); } }, 60000);
   // Cambios de la otra maleta mientras esta pantalla sigue abierta.
   setInterval(function () {
-    if (S.nombre && !document.hidden && !S.enviando && navigator.onLine !== false && pagActual() === 1) revisarMenu();
+    if (S.nombre && !document.hidden && !S.enviando && navigator.onLine !== false && PAGS[pagActual()] === 'p-menu') revisarMenu();
   }, 30000);
 
   // Guarda la app en el cel para que abra sin internet.
